@@ -69,12 +69,12 @@ namespace Tidebound
             pad.sharedMaterial = affordable ? readyMaterial : idleMaterial;
             if (inside && !affordable)
             {
-                priceText.text = $"Not enough gold  {harbor.Gold}/{price}";
+                priceText.text = $"Not enough gold  {GoldText.Short(harbor.Gold)}/{GoldText.Short(price)}";
                 priceText.color = MissingText;
             }
             else
             {
-                priceText.text = $"{price} Gold";
+                priceText.text = $"{GoldText.Short(price)} Gold";
                 priceText.color = affordable ? ReadyText : IdleText;
             }
 

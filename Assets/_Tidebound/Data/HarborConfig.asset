@@ -27,18 +27,29 @@ MonoBehaviour:
   customerMaxInterval: 15
   buyAllChance: 0.25
   smallestBuyShare: 0.2
+  squidBuyAllChance: 0.1
+  squidSmallestBuyShare: 0
+  rareFindChance: 0.0002
+  rareFindPity: 0.000005
+  rareFindMax: 0.0015
+  rareFindScale:
+  - 1
+  - 1
+  - 2
+  - 1.5
+  speciesReward: 000000006400000096000000c800000000000000640000005e0100009001000000000000bc020000200300008403000000000000900100001405000008070000d007000098080000600900008c0a0000b80b0000480d0000a00f0000cc100000f811000088130000100e00008813000050140000c0120000
   customerArriveSeconds: 4.2
   customerLeaveSeconds: 3.8
   customerSettleSeconds: 0.6
   emptyCounterWaitSeconds: 6
-  basketPrice: 5
-  netPrice: 8
-  bootsPrice: 10
-  cashierPrice: 12
-  boatPrice: 18
-  boatNetPrice: 28
-  boatEnginePrice: 40
-  levrekPierPrice: 55
+  basketPrice: 8
+  netPrice: 14
+  bootsPrice: 18
+  cashierPrice: 22
+  boatPrice: 35
+  boatNetPrice: 45
+  boatEnginePrice: 60
+  levrekPierPrice: 90
   purchaseHoldSeconds: 1
   boatCatch: 6
   bigBoatCatch: 12
@@ -54,19 +65,19 @@ MonoBehaviour:
   bassFirstCustomer: 12
   bassMinInterval: 13
   bassMaxInterval: 16
-  bassRodPrice: 55
+  bassRodPrice: 60
   bassRodSeconds: 1.4
-  bassBaitPrice: 80
+  bassBaitPrice: 110
   bassBaitCatchesPerSpot: 8
-  bassCashierPrice: 140
-  goldenBassPrice: 160
-  bassBoatPrice: 200
-  bassBoatCatch: 5
+  bassCashierPrice: 170
+  goldenBassPrice: 200
+  bassBoatPrice: 250
+  bassBoatCatch: 3
   bassBoatSailSeconds: 5.5
   bassBoatFishSeconds: 5.5
-  bassBoatNetPrice: 250
-  bigBassBoatCatch: 10
-  bassBoatEnginePrice: 320
+  bassBoatNetPrice: 320
+  bigBassBoatCatch: 6
+  bassBoatEnginePrice: 400
   fastBassBoatSailSeconds: 3.5
   fastBassBoatFishSeconds: 3.5
   goldenBassGold: 30
@@ -74,7 +85,7 @@ MonoBehaviour:
   goldenBassMinWait: 18
   goldenBassMaxWait: 30
   goldenBassStaySeconds: 13
-  crabCovePrice: 500
+  crabCovePrice: 650
   crabGold: 8
   trapDropSeconds: 0.8
   trapHaulSeconds: 1
@@ -85,11 +96,107 @@ MonoBehaviour:
   crabFirstCustomer: 16
   crabMinInterval: 13
   crabMaxInterval: 16
-  moreTrapsPrice: 350
-  tastyBaitPrice: 450
-  biggerTrapsPrice: 600
-  crabCashierPrice: 700
-  crabHelperPrice: 900
-  helperSpeed: 3.4
-  helperWorkSeconds: 1.1
+  moreTrapsPrice: 300
+  tastyBaitPrice: 380
+  biggerTrapsPrice: 500
+  crabCashierPrice: 600
+  crabHelperPrice: 750
+  helperSpeed: 2.4
+  helperWorkSeconds: 11
+  packBasketCapacity: 16
+  packBasketPrice: 450
+  helperCratePrice: 850
+  helperCrateYield: 1.25
+  quickHelperPrice: 1000
+  quickHelperSpeed: 3.4
+  quickHelperWorkSeconds: 8
+  squidWatersPrice: 1500
+  squidGold: 20
+  rowSpeed: 3.8
+  fastRowSpeed: 5.2
+  holdCapacity: 8
+  bigHoldCapacity: 14
+  scoopSeconds: 0.85
+  nightScoopSeconds: 0.5
+  lanternScoopFactor: 0.65
+  shoalSize: 6
+  nightShoalSize: 8
+  shoalReturnSeconds: 5
+  boardSeconds: 0.7
+  squidFirstCustomer: 20
+  squidMinInterval: 12
+  squidMaxInterval: 15
+  biggerHoldPrice: 1100
+  fasterOarsPrice: 1500
+  brightLanternPrice: 1900
+  squidCashierPrice: 2300
+  deckhandPrice: 2800
+  giantSquidGold: 170
+  giantScoopSeconds: 2.2
+  giantFirstDelay: 10
+  giantMinWait: 18
+  giantMaxWait: 28
+  giantStaySeconds: 18
+  deckhandHold: 8
+  deckhandSpeed: 2.8
+  deckhandScoopSeconds: 5
+  deckhandNetPrice: 3200
+  deckhandMotorPrice: 3500
+  bigDeckhandHold: 16
+  netScoopCatch: 2
+  fastDeckhandSpeed: 4
+  fastDeckhandScoopSeconds: 4
+  deckhandNightFactor: 0.6
+  restaurantPrice: 5500
+  sardineDishGold: 25
+  bassDishGold: 55
+  crabDishGold: 85
+  squidDishGold: 120
+  cookSeconds: 3.5
+  chefCookSeconds: 0.8
+  plateLimit: 2
+  guestWalkSpeed: 2.4
+  eatSeconds: 4.5
+  guestPatienceSeconds: 45
+  guestInterval: 17
+  startGuestGroup: 3
+  groupGapSeconds: 1.2
+  tablesGuestInterval: 4
+  fullTerraceGuestInterval: 2.6
+  firstGuestDelay: 3
+  tableClearSeconds: 1.5
+  waiterSpeed: 1.5
+  quickWaiterSpeed: 2.2
+  chefPrice: 3500
+  moreTablesPrice: 4200
+  restaurantCashierPrice: 5500
+  terraceLightsPrice: 5000
+  waiterPrice: 6000
+  vipGuestsPrice: 6500
+  waiterTrayPrice: 7000
+  quickWaiterPrice: 7500
+  vipGold: 1000
+  vipInterval: 40
+  vipPatienceSeconds: 30
+  vipFirstDelay: 8
+  shipyardPrice: 13000
+  shipHullPrice: 11000
+  shipCabinPrice: 18000
+  shipFunnelPrice: 25000
+  craneSardineGold: 60
+  craneBassGold: 120
+  craneCrabGold: 180
+  craneSquidGold: 240
+  craneHaulSeconds: 3
+  aquariumHallPrice: 80000
+  aquariumTankPrices: 0000000060ea0000a0860100f0490200605b0300
+  aquariumFishPrices: 00000000a8610000b8880000c8af0000d8d60000e8fd0000f8240100084c010018730100b0ad010048e80100e02202000071020020bf0200400d0300605b03007082030080a9030090d00300b01e0400e093040000e2040030570500d8b80500801a0600b08f0600d0dd060000350c0020a1070010eb0900
+  aquariumBaseIncome: 10000
+  aquariumFishIncome: 0.02
+  aquariumBaseVisitors: 4
+  aquariumFishVisitors: 0.4
+  aquariumTankVisitors: 1
+  aquariumPileMinutes: 10
+  aquariumTreasureGold: 90000
+  diveStationPrice: 150000
   horizonDelaySeconds: 12

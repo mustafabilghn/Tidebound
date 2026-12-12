@@ -28,6 +28,9 @@ namespace Tidebound.EditorTools
                         throw new InvalidOperationException($"'{property.propertyPath}' için yok edilmiş referans verildi.");
                     property.objectReferenceValue = reference;
                     break;
+                case bool flag:
+                    property.boolValue = flag;
+                    break;
                 case float number:
                     property.floatValue = number;
                     break;
@@ -42,6 +45,9 @@ namespace Tidebound.EditorTools
                     break;
                 case Vector3 three:
                     property.vector3Value = three;
+                    break;
+                case Vector4 four:
+                    property.vector4Value = four;
                     break;
                 case string text:
                     property.stringValue = text;

@@ -84,7 +84,7 @@ namespace Tidebound
 
         private void CatchFish()
         {
-            if (!harbor.TryCatchFish(kind)) return;
+            if (!harbor.TryCatchFish(kind, waterPoint.position)) return;
             Catches++;
             Vector3 splashAt = waterPoint.position;
             rig.Catch();

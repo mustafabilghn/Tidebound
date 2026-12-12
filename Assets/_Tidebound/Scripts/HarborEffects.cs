@@ -24,12 +24,14 @@ namespace Tidebound
         [SerializeField] private Transform fishTemplate;
         [SerializeField] private Transform bassTemplate;
         [SerializeField] private Transform crabTemplate;
+        [SerializeField] private Transform squidTemplate;
         [SerializeField] private Transform coinTemplate;
 
         private readonly List<Flight> flights = new List<Flight>();
         private readonly Stack<Transform> fishPool = new Stack<Transform>();
         private readonly Stack<Transform> bassPool = new Stack<Transform>();
         private readonly Stack<Transform> crabPool = new Stack<Transform>();
+        private readonly Stack<Transform> squidPool = new Stack<Transform>();
         private readonly Stack<Transform> coinPool = new Stack<Transform>();
 
         public void Splash(Vector3 position, int count) => Burst(splash, position, count);
@@ -39,7 +41,8 @@ namespace Tidebound
         /// <summary>Hedef hareket ediyorsa (oyuncunun sepeti gibi) balık onu takip eder.</summary>
         public void FlyFish(FishKind kind, Vector3 from, Transform to, float seconds, float height, Action arrived)
         {
-            if (kind == FishKind.Crab) Fly(crabTemplate, crabPool, from, to, seconds, height, arrived);
+            if (kind == FishKind.Squid) Fly(squidTemplate, squidPool, from, to, seconds, height, arrived);
+            else if (kind == FishKind.Crab) Fly(crabTemplate, crabPool, from, to, seconds, height, arrived);
             else if (kind == FishKind.Bass) Fly(bassTemplate, bassPool, from, to, seconds, height, arrived);
             else Fly(fishTemplate, fishPool, from, to, seconds, height, arrived);
         }
@@ -70,6 +73,7 @@ namespace Tidebound
             fishTemplate.gameObject.SetActive(false);
             bassTemplate.gameObject.SetActive(false);
             crabTemplate.gameObject.SetActive(false);
+            squidTemplate.gameObject.SetActive(false);
             coinTemplate.gameObject.SetActive(false);
         }
 

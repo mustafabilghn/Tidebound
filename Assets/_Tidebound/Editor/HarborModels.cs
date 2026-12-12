@@ -75,6 +75,25 @@ namespace Tidebound.EditorTools
             }
         }
 
+        /// <summary>Kalamar: gövdesi <paramref name="at"/> noktasında, sivri ucu +z, kolları -z yönünde.</summary>
+        public static void CatchSquid(MeshKit kit, HarborPalette p, Vector3 at, float scale)
+        {
+            Vector3 V(float x, float y, float z) => at + new Vector3(x, y, z) * scale;
+
+            kit.Frustum(p.Pink, V(0f, 0f, -0.04f), 0.1f * scale, 0.012f * scale, 0.34f * scale, 7, Quaternion.Euler(90f, 0f, 0f));
+            kit.Ball(p.Pink, V(0f, 0f, -0.08f), new Vector3(0.088f, 0.07f, 0.075f) * scale);
+            kit.Sheet(p.Coral, V(0f, 0f, 0.32f), V(-0.15f, 0f, 0.17f), V(0f, 0f, 0.14f));
+            kit.Sheet(p.Coral, V(0f, 0f, 0.32f), V(0.15f, 0f, 0.17f), V(0f, 0f, 0.14f));
+            for (int side = -1; side <= 1; side += 2)
+                kit.Ball(p.RockDark, V(side * 0.075f, 0.03f, -0.09f), Vector3.one * (0.026f * scale));
+            for (int arm = -2; arm <= 2; arm++)
+            {
+                Vector3 elbow = V(arm * 0.055f, -0.01f, -0.23f);
+                kit.Beam(p.Coral, V(arm * 0.03f, 0f, -0.12f), elbow, 0.03f * scale);
+                kit.Beam(p.Coral, elbow, V(arm * 0.085f + (arm % 2) * 0.03f, -0.01f, -0.34f), 0.022f * scale);
+            }
+        }
+
         /// <summary>Tahta çerçeveli, ağ örgülü yengeç kafesi; tabanı <paramref name="at"/> noktasında.</summary>
         public static void CrabCage(MeshKit kit, HarborPalette p, Vector3 at, float size)
         {
@@ -254,8 +273,11 @@ namespace Tidebound.EditorTools
             kit.Beam(material, hull[0].TopLeft + Vector3.up * (lift - drop), hull[0].TopRight + Vector3.up * (lift - drop), thickness);
         }
 
-        /// <summary>Müşteri teknesinin gövde dışındaki parçaları: çizgili tente, müşteri, sepet, flama.</summary>
-        public static void CustomerDetails(MeshKit kit, HarborPalette p)
+        /// <summary>
+        /// Müşteri teknesinin gövde dışındaki parçaları: çizgili tente, müşteri, sepet, flama. Her teknenin müşterisi
+        /// farklıdır (person: 0 hasır şapkalı, 1 kaptan şapkalı ak sakallı, 2 uzun saçlı, 3 kel bıyıklı, 4 turist).
+        /// </summary>
+        public static void CustomerDetails(MeshKit kit, HarborPalette p, int person = 0)
         {
             Rim(kit, p.White, CustomerHull, 0.07f, 0.13f);
 
@@ -269,17 +291,50 @@ namespace Tidebound.EditorTools
                 kit.Box(i % 2 == 0 ? p.White : p.Coral, new Vector3(-0.6f + i * 0.3f, 1.9f, -0.05f), new Vector3(0.3f, 0.09f, 1.35f),
                     Quaternion.Euler(0f, 0f, (2 - i) * 3f));
 
-            // Müşteri.
-            kit.Frustum(p.Blue, new Vector3(0f, 0.55f, -1.15f), 0.27f, 0.2f, 0.55f, 8, Quaternion.identity);
-            kit.Ball(p.Skin, new Vector3(0f, 1.32f, -1.15f), Vector3.one * 0.23f);
-            kit.Cylinder(p.Straw, new Vector3(0f, 1.45f, -1.15f), 0.4f, 0.04f, 10);
-            kit.Frustum(p.Straw, new Vector3(0f, 1.49f, -1.15f), 0.23f, 0.12f, 0.18f, 10, Quaternion.identity);
+            CustomerPerson(kit, p, person);
 
             kit.Frustum(p.PlankB, new Vector3(0f, 0.56f, 0.95f), 0.32f, 0.44f, 0.38f, 8, Quaternion.identity, p.WoodDark);
             kit.Cylinder(p.Rope, new Vector3(0f, 0.92f, 0.95f), 0.46f, 0.07f, 8, p.WoodDark);
 
             kit.Beam(p.WoodDark, new Vector3(0f, 0.6f, -1.62f), new Vector3(0f, 1.55f, -1.72f), 0.06f);
             kit.Sheet(p.Yellow, new Vector3(0f, 1.55f, -1.72f), new Vector3(0f, 1.2f, -1.69f), new Vector3(0f, 1.4f, -2.2f));
+        }
+
+        private static void CustomerPerson(MeshKit kit, HarborPalette p, int person)
+        {
+            Material[] shirts = { p.Blue, p.Green, p.Pink, p.Yellow, p.White };
+            float wide = person == 3 ? 1.2f : 1f;
+            var head = new Vector3(0f, 1.32f, -1.15f);
+            kit.Frustum(shirts[person % shirts.Length], new Vector3(0f, 0.55f, -1.15f), 0.27f * wide, 0.2f * wide, 0.55f, 8,
+                Quaternion.identity);
+            kit.Ball(person == 2 ? p.PlankB : p.Skin, head, Vector3.one * 0.23f);
+            switch (person)
+            {
+                case 1: // lacivert kaptan şapkası ve ak sakal (yüz teknenin burnuna bakar)
+                    kit.Cylinder(p.Navy, head + new Vector3(0f, 0.15f, 0f), 0.25f, 0.14f, 10);
+                    kit.Box(p.Navy, head + new Vector3(0f, 0.16f, 0.24f), new Vector3(0.26f, 0.04f, 0.14f));
+                    kit.Ball(p.White, head + new Vector3(0f, -0.14f, 0.14f), new Vector3(0.17f, 0.14f, 0.12f));
+                    break;
+                case 2: // uzun kızıl saç
+                    kit.Ball(p.CoralDark, head + new Vector3(0f, 0.08f, -0.05f), new Vector3(0.27f, 0.24f, 0.26f));
+                    kit.Ball(p.CoralDark, head + new Vector3(0f, -0.18f, -0.17f), new Vector3(0.2f, 0.24f, 0.13f));
+                    kit.Cylinder(p.Teal, head + new Vector3(0f, 0.2f, -0.04f), 0.2f, 0.05f, 10);
+                    break;
+                case 3: // kel, kara bıyıklı
+                    kit.Box(p.WoodDark, head + new Vector3(0f, -0.07f, 0.22f), new Vector3(0.24f, 0.06f, 0.05f));
+                    break;
+                case 4: // kırmızı kasketli turist
+                    kit.Cylinder(p.Red, head + new Vector3(0f, 0.13f, 0f), 0.24f, 0.12f, 10);
+                    kit.Box(p.Red, head + new Vector3(0f, 0.15f, 0.26f), new Vector3(0.24f, 0.035f, 0.18f));
+                    break;
+                default:
+                    kit.Cylinder(p.Straw, head + new Vector3(0f, 0.13f, 0f), 0.4f, 0.04f, 10);
+                    kit.Frustum(p.Straw, head + new Vector3(0f, 0.17f, 0f), 0.23f, 0.12f, 0.18f, 10, Quaternion.identity);
+                    break;
+            }
+
+            if (person != 1) kit.Ball(p.WoodDark, head + new Vector3(-0.08f, 0.02f, 0.21f), Vector3.one * 0.032f);
+            if (person != 1) kit.Ball(p.WoodDark, head + new Vector3(0.08f, 0.02f, 0.21f), Vector3.one * 0.032f);
         }
 
         /// <summary>Otomatik balıkçı teknesi: lacivert gövde, turuncu şerit, kaptan köşkü, ağ direği.</summary>

@@ -48,6 +48,27 @@ namespace Tidebound.EditorTools
             return Saved(material);
         }
 
+        /// <summary>Yarı saydam Lit malzeme (cam, su, baloncuk); gölge düşürmez.</summary>
+        public static Material Clear(string name, Color color, float smoothness = 0.6f)
+        {
+            Material material = MaterialAsset(name, "Universal Render Pipeline/Lit");
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", 5f);
+            material.SetFloat("_DstBlend", 10f);
+            material.SetFloat("_SrcBlendAlpha", 1f);
+            material.SetFloat("_DstBlendAlpha", 10f);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Smoothness", smoothness);
+            material.SetFloat("_Metallic", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = 3000;
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.SetShaderPassEnabled("ShadowCaster", false);
+            return Saved(material);
+        }
+
         public static Material Unlit(string name, Color color)
         {
             Material material = MaterialAsset(name, "Universal Render Pipeline/Unlit");
@@ -64,13 +85,8 @@ namespace Tidebound.EditorTools
             return Saved(material);
         }
 
-        /// <summary>Aynı karakter dokusunun renklendirilmiş hâli (çalışanları ayırt etmek için).</summary>
-        public static Material Worker(string name, Color tint)
-        {
-            Material material = Textured(name, KayKit + "/Adventurers/Textures/rogue_texture.png");
-            material.SetColor("_BaseColor", tint);
-            return Saved(material);
-        }
+        /// <summary>Gölgelendiricisinin kendi varsayılan değerleriyle bir materyal.</summary>
+        public static Material Plain(string name, string shaderName) => Saved(MaterialAsset(name, shaderName));
 
         /// <summary>Gece ışık lekeleri; source DstColor ise altındaki rengi parlatır.</summary>
         public static Material Glow(string name, bool faceCamera, UnityEngine.Rendering.BlendMode source)

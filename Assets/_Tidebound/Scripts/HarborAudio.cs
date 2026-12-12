@@ -21,6 +21,12 @@ namespace Tidebound
         [SerializeField] private AudioClip catchClip;
         [Tooltip("Balık sudan zıplarken ve sürü yer değiştirirken.")]
         [SerializeField] private AudioClip splashClip;
+        [Tooltip("Restoranda tabak masaya konunca.")]
+        [SerializeField] private AudioClip plateClip;
+        [Tooltip("Balık günlüğünün sayfası çevrilince.")]
+        [SerializeField] private AudioClip pageClip;
+        [Tooltip("Hazine kazılırken kürek toprağa her girişinde; biri rastgele seçilir.")]
+        [SerializeField] private AudioClip[] digClips = new AudioClip[0];
         [Tooltip("Bu uzaklığa kadar sesler tam duyulur.")]
         [SerializeField, Min(0f)] private float fullRange = 5f;
         [Tooltip("Bu uzaklıktan sonra sesler en kısık hâlindedir.")]
@@ -30,6 +36,9 @@ namespace Tidebound
         private AudioSource[] world;
         private int next;
         private AudioClip transferClip;
+        private AudioClip knockClip;
+        private AudioSource hammer;
+        private float nextKnock;
         private AudioClip coinClip;
         private AudioClip purchaseClip;
         private AudioClip goalClip;
@@ -46,10 +55,47 @@ namespace Tidebound
         /// <summary>Yükseltme ve görev sesleri duyulsun diye ortam sesleri kısa süre kısılır.</summary>
         public float Ambient { get; private set; } = 1f;
 
-        public void PlayCatch() => Play(catchClip, SoundMix.Catch);
-        public void PlayTransfer(int index) => Play(transferClip, SoundMix.Transfer);
+        /// <summary>
+        /// Evin sesleri ne kadar duyulur: 1 evde, 0 ufuk adasında. Vapur yolculuğunda ShipVoyage ayarlar; sesler yavaşça kısılır ve
+        /// eve yaklaşırken yavaşça geri gelir. Yalnız dalga sesi, para sesi ve yolculuğun kendi sesleri bundan etkilenmez.
+        /// </summary>
+        public float Home { get; private set; } = 1f;
+
+        /// <summary>Home'un ulaşmaya çalıştığı değer.</summary>
+        public float HomeGoal { get; set; } = 1f;
+
+        /// <summary>Su altındayken sudan dışarıdaki seslerin (dalga, martı, kuş, tekne) duyulma oranı: 1 yüzeyde, 0 dalışta.</summary>
+        public float Surface { get; set; } = 1f;
+
+        public void PlayCatch() => Play(catchClip, SoundMix.Catch * Home);
+        public void PlayTransfer(int index) => Play(transferClip, SoundMix.Transfer * Home);
         public void PlayCoins() => Play(coinClip, SoundMix.Coins);
-        public void PlayHorn() => Play(hornClip, SoundMix.ShipHorn);
+
+        /// <summary>Tersanede yerine oturan parçanın tak sesi; art arda gelenler seyreltilir.</summary>
+        public void PlayKnock(Vector3 at, float pitch)
+        {
+            if (knockClip == null || !Ready(ref nextKnock, SoundMix.KnockGap)) return;
+            hammer.pitch = pitch * Random.Range(0.94f, 1.06f);
+            hammer.panStereo = Pan(at);
+            hammer.PlayOneShot(knockClip, volume * SoundMix.Knock * Mathf.Max(SoundMix.KnockFloor, Nearness(at)));
+        }
+
+        /// <summary>Hazine kazılırken kürek toprağa girer; adada da duyulur.</summary>
+        public void PlayDig(Vector3 at)
+        {
+            if (digClips.Length > 0)
+                PlayAt(digClips[Random.Range(0, digClips.Length)], at, SoundMix.Dig, Random.Range(0.95f, 1.05f), SoundMix.DigFloor, true);
+        }
+
+        /// <summary>Tabak masaya konur; garson uzaktaki masaya koyduysa daha kısık duyulur.</summary>
+        public void PlayPlate(Vector3 at) => PlayAt(plateClip, at, SoundMix.Plate, Random.Range(0.96f, 1.05f));
+        /// <summary>Limandaki teknelerin düdüğü; evden uzakta duyulmaz.</summary>
+        public void PlayHorn() => Play(hornClip, SoundMix.ShipHorn * Home);
+
+        /// <summary>Oyuncunun kendi vapurunun düdüğü; nerede olursa olsun duyulur.</summary>
+        public void PlayShipHorn() => Play(hornClip, SoundMix.ShipHorn);
+        /// <summary>Günlükte sayfa çevrilir.</summary>
+        public void PlayPage() => Play(pageClip, SoundMix.Page);
 
         public void PlayPurchase()
         {
@@ -66,6 +112,10 @@ namespace Tidebound
         /// <summary>Balık her sudan çıkışında ve suya düşüşünde çalar; uzaktakiler daha kısıktır.</summary>
         public void PlayJump(Vector3 at) =>
             PlayAt(splashClip, at, SoundMix.JumpSplash, Random.Range(0.92f, 1.08f), SoundMix.JumpFloor);
+
+        /// <summary>Dalıcı suya girerken ve sudan çıkarken; ufuk adasında ve su altında da duyulur.</summary>
+        public void PlayDive(Vector3 at) =>
+            PlayAt(splashClip, at, SoundMix.JumpSplash * 1.2f, Random.Range(0.85f, 0.95f), 1f, true);
 
         /// <summary>Levrek sürüsü yer değiştirirken.</summary>
         public void PlaySplash(Vector3 at) => PlayAt(splashClip, at, SoundMix.SchoolSplash, Random.Range(0.92f, 1.08f));
@@ -92,10 +142,11 @@ namespace Tidebound
         }
 
         /// <param name="floor">Çok uzakta bile duyulan en küçük oran.</param>
-        public void PlayAt(AudioClip clip, Vector3 position, float level, float pitch = 1f, float floor = 0f)
+        /// <param name="anywhere">Evin sesleri kısılsa bile (ufuk adasında) duyulur; adadaki işlerin sesleri için.</param>
+        public void PlayAt(AudioClip clip, Vector3 position, float level, float pitch = 1f, float floor = 0f, bool anywhere = false)
         {
             if (clip == null || world == null) return;
-            float loudness = level * volume * Mathf.Max(floor, Nearness(position)) * Ambient;
+            float loudness = level * volume * Mathf.Max(floor, Nearness(position)) * Ambient * (anywhere ? 1f : Surface * Home);
             if (loudness < 0.003f) return;
 
             AudioSource voice = world[next];
@@ -135,6 +186,11 @@ namespace Tidebound
                 world[i].spatialBlend = 0f;
             }
 
+            hammer = gameObject.AddComponent<AudioSource>();
+            hammer.playOnAwake = false;
+            hammer.spatialBlend = 0f;
+
+            knockClip = SoundSynth.Knock();
             transferClip = Tones("Transfer", new[] { 520f }, 0.07f, 0.5f);
             coinClip = Tones("Coins", new[] { 988f, 1319f, 1568f }, 0.08f, 0.5f);
             purchaseClip = Tones("Purchase", new[] { 523f, 659f, 784f, 1047f }, 0.11f, 0.55f);
@@ -145,8 +201,12 @@ namespace Tidebound
             gullClip = SoundSynth.Gull(2);
         }
 
-        private void Update() =>
+        private void Update()
+        {
             Ambient = Mathf.MoveTowards(Ambient, Time.time < duckUntil ? SoundMix.Ducked : 1f, Time.deltaTime * 3f);
+            // Rota zaten yumuşak değişir; bu yalnız ani sıçramaları (örneğin kayıt yükleme) yumuşatır.
+            Home = Mathf.MoveTowards(Home, HomeGoal, Time.deltaTime * 0.5f);
+        }
 
         private static bool Ready(ref float next, float gap)
         {
@@ -157,7 +217,8 @@ namespace Tidebound
 
         private void Play(AudioClip clip, float level)
         {
-            if (clip != null) source.PlayOneShot(clip, volume * level);
+            // Su altında para, satın alma ve görev sesleri de susar: orada yalnız su sesleri vardır.
+            if (clip != null) source.PlayOneShot(clip, volume * level * Surface);
         }
 
         private static AudioClip Tones(string name, float[] notes, float noteSeconds, float level)

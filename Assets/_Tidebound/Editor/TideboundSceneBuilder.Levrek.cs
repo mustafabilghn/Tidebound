@@ -103,8 +103,7 @@ namespace Tidebound.EditorTools
                 "BassCounter");
             GameObject drop = BuildDropZone("LevrekTezgahaBirak", FishKind.Bass, BassDrop, player, basket, counter);
             // Levrek Kasiyeri: paranın güneyinde durur; Levrek Kasiyeri yükseltmesine kadar görünmez.
-            Material cashierSkin = HarborAssets.Worker("WorkerBassCashier", new Color(0.72f, 1f, 0.78f));
-            GameObject bassCashier = BuildCashier("LevrekKasiyeri", BassCashierPosition, 12f, cashierSkin, p.Green,
+            GameObject bassCashier = BuildCashier("LevrekKasiyeri", BassCashierPosition, 12f, Townsfolk.BassCashier,
                 out Transform bassPocket);
             MoneyPile money = BuildMoney("LevrekPara", FishKind.Bass, BassMoney, player, playerPocket, bassPocket);
             CustomerBoatDirector buyers = BuildCustomerBoat("LevrekAlicisi", FishKind.Bass, systems, counter, money, new[]
@@ -145,7 +144,6 @@ namespace Tidebound.EditorTools
             Set(manager, "waterPoint", spot.transform.Find("SuNoktasi"));
             Set(manager, "school", school);
             Set(manager, "effects", effects);
-            Set(manager, "hud", hud);
             Set(manager, "sounds", sounds);
             Set(manager, "ringSpots", BassRings);
             Set(manager, "waterSpots", BassWaters);
@@ -223,7 +221,6 @@ namespace Tidebound.EditorTools
             Set(manager, "jumper", jumper.gameObject);
             Set(manager, "playerPocket", playerPocket);
             Set(manager, "effects", effects);
-            Set(manager, "hud", hud);
             Set(manager, "sounds", sounds);
             manager.gameObject.SetActive(false);
             return manager.gameObject;
@@ -245,10 +242,6 @@ namespace Tidebound.EditorTools
             for (int i = 0; i < stubs.Length; i++)
                 old.Cylinder(p.WoodOld, new Vector3(stubs[i].x, -1.3f, stubs[i].y), 0.17f, 1.6f + (i * 7 % 4) * 0.12f, 7, p.PlankB);
             Part("EskiKaziklar", teaser.transform, old, default, true, "ExpansionOld");
-            RectTransform hint = ui.WorldPanel("Tabela", teaser.transform, new Vector3(-4.6f, 1.35f, -8f), new Vector2(330f, 68f), 0.82f, camera);
-            ui.Image("Zemin", hint, new Vector2(0.5f, 0.5f), Vector2.zero, hint.sizeDelta, ui.Panel, new Color(0.06f, 0.13f, 0.22f, 0.6f));
-            ui.Text("Metin", hint, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(310f, 56f), "Sea Bass Cove", 32f,
-                new Color(0.9f, 0.96f, 1f));
 
             var frame = new MeshKit();
             Vector2[] posts =
@@ -322,17 +315,10 @@ namespace Tidebound.EditorTools
             Block(-6f, -5.78f, 0.3f);
             Block(-5.25f, -5.6f, 0.08f);
 
-            RectTransform sign = ui.WorldPanel("YapimTabelasi", root.transform, new Vector3(-4.6f, 2.1f, -8f), new Vector2(460f, 68f), 0.82f, camera);
-            ui.Image("Zemin", sign, new Vector2(0.5f, 0.5f), Vector2.zero, sign.sizeDelta, ui.Panel, HarborUi.Ink);
-            TextMeshProUGUI signText = ui.Text("Metin", sign, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(440f, 56f),
-                "Building Sea Bass Cove", 32f, HarborHud.GoldColor);
-            HarborUi.Fit(signText, 22f);
-
             // Editörde başlangıç görünümü; Play modunda PierExpansion yönetir.
             frameRoot.gameObject.SetActive(false);
             foreach (Transform plank in planks) plank.gameObject.SetActive(false);
             decorations.SetActive(false);
-            sign.gameObject.SetActive(false);
 
             var component = root.AddComponent<PierExpansion>();
             Set(component, "effects", effects);
@@ -341,8 +327,6 @@ namespace Tidebound.EditorTools
             Set(component, "frame", frameRoot);
             Set(component, "planks", planks);
             Set(component, "decorations", decorations);
-            Set(component, "sign", sign.gameObject);
-            Set(component, "signText", signText);
             return component;
         }
     }

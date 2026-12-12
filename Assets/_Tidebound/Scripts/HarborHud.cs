@@ -78,7 +78,7 @@ namespace Tidebound
             {
                 if (harbor.Gold > shownGold && shownGold >= 0) goldPunch = 1f;
                 shownGold = harbor.Gold;
-                goldText.text = $"{shownGold} Gold";
+                goldText.text = $"{GoldText.Short(shownGold)} Gold";
             }
 
             goldPunch = Mathf.MoveTowards(goldPunch, 0f, deltaTime * 2.5f);

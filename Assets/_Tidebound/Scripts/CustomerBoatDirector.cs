@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 
 namespace Tidebound
@@ -29,8 +28,6 @@ namespace Tidebound
         [SerializeField] private MoneyPile money;
         [SerializeField] private BoatMotion boat;
         [SerializeField] private Transform cargo;
-        [SerializeField] private GameObject bubble;
-        [SerializeField] private TMP_Text bubbleText;
         [SerializeField] private Renderer hullRenderer;
         [SerializeField] private Material[] hullColors = new Material[0];
         [Tooltip("Uzaktan iskeleye; son nokta yanaşma yeri.")]
@@ -40,22 +37,38 @@ namespace Tidebound
         [SerializeField] private Vector3 dockHeading = Vector3.forward;
 
         private State state = State.Away;
+        private bool paused;
         private float elapsed;
         private float nextArrival;
         private float timer;
         private int bought;
         private int order;
+        private int owed;
         private int visits;
+
+        /// <summary>
+        /// Vapur yolculuğa çıkarken true: tekne olduğu yerde saklanır, süre ve alış veriş donar; yolculuk bitince kaldığı yerden sürer.
+        /// </summary>
+        public bool Paused
+        {
+            get => paused;
+            set
+            {
+                if (paused == value) return;
+                paused = value;
+                if (state != State.Away) boat.gameObject.SetActive(!value);
+            }
+        }
 
         private void Start()
         {
             nextArrival = harbor.FirstCustomer(kind);
             boat.gameObject.SetActive(false);
-            bubble.SetActive(false);
         }
 
         private void Update()
         {
+            if (paused) return;
             elapsed += Time.deltaTime;
             timer -= Time.deltaTime;
             HarborConfig config = harbor.Config;
@@ -70,8 +83,8 @@ namespace Tidebound
                     if (boat.Sailing) break;
                     nextArrival = elapsed + harbor.NextCustomerInterval(kind);
                     bought = 0;
+                    owed = 0;
                     timer = config.customerSettleSeconds;
-                    Say(kind == FishKind.Crab ? "Any fresh crabs?" : kind == FishKind.Bass ? "Any fresh sea bass?" : "Can I get some fish?");
                     sounds.PlayVoice(boat.transform.position);
                     state = State.Settling;
                     break;
@@ -97,7 +110,6 @@ namespace Tidebound
                     }
                     else if (timer <= 0f)
                     {
-                        Say("I'll drop by later!");
                         timer = 0.8f;
                         state = State.Goodbye;
                     }
@@ -121,7 +133,6 @@ namespace Tidebound
             if (hullColors.Length > 0) hullRenderer.sharedMaterial = hullColors[visits % hullColors.Length];
             visits++;
             boat.gameObject.SetActive(true);
-            bubble.SetActive(false);
             boat.Sail(arrivalPath, harbor.Config.customerArriveSeconds, SailEase.Arrive, dockHeading, appear: true);
             sounds.PlayToot(arrivalPath[arrivalPath.Length - 1]);
             state = State.Arriving;
@@ -130,15 +141,12 @@ namespace Tidebound
         private void Buy()
         {
             // Sipariş, alışveriş başlarken tezgâhtaki stoka göre belirlenir.
-            if (bought == 0)
-            {
-                order = harbor.CustomerOrderSize(kind);
-                if (order > 0) Say(order >= harbor.CounterOf(kind) ? "I'll take them all!" : "I'll take these!");
-            }
+            if (bought == 0) order = harbor.CustomerOrderSize(kind);
 
-            if (bought < order && harbor.TrySellFish(kind))
+            if (bought < order && harbor.TrySellFish(kind, out int price))
             {
                 bought++;
+                owed += price;
                 effects.FlyFish(kind, counter.Mouth.position, cargo, FishFlight, 1.6f, null);
                 sounds.PlayTransfer(bought);
                 timer = FishInterval;
@@ -150,7 +158,6 @@ namespace Tidebound
             }
             else
             {
-                Say(kind == FishKind.Crab ? "No crabs?" : kind == FishKind.Bass ? "No sea bass?" : "No fish?");
                 sounds.PlayVoice(boat.transform.position);
                 timer = harbor.Config.emptyCounterWaitSeconds;
                 state = State.Waiting;
@@ -159,27 +166,19 @@ namespace Tidebound
 
         private void Pay()
         {
-            harbor.LeavePayment(kind, bought);
+            harbor.LeavePayment(kind, owed);
             sounds.PlayVoice(boat.transform.position);
             for (int i = 0; i < Mathf.Min(bought, 6); i++)
                 effects.FlyCoin(cargo.position + Vector3.up * 0.4f, money.Target, 0.35f + i * 0.05f, 1.5f);
             sounds.PlayCoins();
-            Say("Thanks!");
             timer = 0.5f;
             state = State.Goodbye;
         }
 
         private void Leave()
         {
-            bubble.SetActive(false);
             boat.Sail(departurePath, harbor.Config.customerLeaveSeconds, SailEase.Leave, Vector3.zero, vanish: true);
             state = State.Leaving;
-        }
-
-        private void Say(string text)
-        {
-            bubble.SetActive(true);
-            bubbleText.text = text;
         }
     }
 }

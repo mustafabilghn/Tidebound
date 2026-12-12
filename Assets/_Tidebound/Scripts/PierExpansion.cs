@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 
 namespace Tidebound
@@ -12,14 +11,11 @@ namespace Tidebound
 
         [SerializeField] private HarborEffects effects;
         [SerializeField] private HarborAudio sounds;
-        [Tooltip("Satın alınmadan önce suda duran eski kazıklar ve tabela.")]
+        [Tooltip("Satın alınmadan önce suda duran eski kazıklar; ne olacağını söyleyen yazı yoktur.")]
         [SerializeField] private GameObject teaser;
         [SerializeField] private Transform frame;
         [SerializeField] private Transform[] planks = new Transform[0];
         [SerializeField] private GameObject decorations;
-        [SerializeField] private GameObject sign;
-        [SerializeField] private TMP_Text signText;
-        [SerializeField] private string buildingText = "Building Sea Bass Cove";
 
         private float time = -1f;
         private int laid;
@@ -40,7 +36,6 @@ namespace Tidebound
 
             frame.gameObject.SetActive(false);
             decorations.SetActive(false);
-            sign.SetActive(false);
             teaser.SetActive(true);
         }
 
@@ -52,8 +47,26 @@ namespace Tidebound
             teaser.SetActive(false);
             frame.gameObject.SetActive(true);
             frame.localPosition = Vector3.down * RiseDepth;
-            sign.SetActive(true);
-            signText.text = buildingText;
+        }
+
+        /// <summary>Kayıttan yüklerken: iskele animasyonsuz, bitmiş olarak gelir.</summary>
+        public void BuildNow()
+        {
+            if (IsOpen) return;
+            time = 0f;
+            teaser.SetActive(false);
+            frame.gameObject.SetActive(true);
+            frame.localPosition = Vector3.zero;
+            for (int i = 0; i < planks.Length; i++)
+            {
+                planks[i].gameObject.SetActive(true);
+                planks[i].localPosition = rest[i];
+                drop[i] = 0f;
+            }
+
+            laid = planks.Length;
+            decorations.SetActive(true);
+            IsOpen = true;
         }
 
         private void Update()
@@ -90,7 +103,6 @@ namespace Tidebound
             if (!settled) return;
             IsOpen = true;
             decorations.SetActive(true);
-            sign.SetActive(false);
         }
     }
 }

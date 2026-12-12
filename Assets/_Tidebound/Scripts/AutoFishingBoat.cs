@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 
 namespace Tidebound
@@ -26,7 +25,6 @@ namespace Tidebound
         [Tooltip("Hangi tezgâha balık getirir: sardalya teknesi veya Levrek Teknesi.")]
         [SerializeField] private FishKind kind;
         [SerializeField] private HarborEffects effects;
-        [SerializeField] private HarborHud hud;
         [SerializeField] private HarborAudio sounds;
         [SerializeField] private FishStack counter;
         [SerializeField] private BoatMotion boat;
@@ -35,8 +33,6 @@ namespace Tidebound
         [SerializeField] private Transform netSplashPoint;
         [SerializeField] private Transform cargo;
         [SerializeField] private GameObject[] deckFish = new GameObject[0];
-        [SerializeField] private GameObject bubble;
-        [SerializeField] private TMP_Text bubbleText;
         [SerializeField] private Vector3[] deliveryPath = new Vector3[0];
         [SerializeField] private Vector3[] outPath = new Vector3[0];
         [SerializeField] private Vector3[] returnPath = new Vector3[0];
@@ -64,15 +60,24 @@ namespace Tidebound
             boat.gameObject.SetActive(true);
             boat.Sail(deliveryPath, DeliverySeconds, SailEase.Arrive, dockHeading, appear: true);
             SetDeckFish(0);
-            Say("Heading out!");
             state = State.Delivering;
+        }
+
+        /// <summary>Kayıttan yüklerken: tekne limanda bağlı başlar.</summary>
+        public void ActivateDocked()
+        {
+            if (state != State.Locked) return;
+            boat.gameObject.SetActive(true);
+            boat.Place(DockPosition, dockHeading);
+            SetDeckFish(0);
+            timer = 1.5f;
+            state = State.Docked;
         }
 
         private void Start()
         {
             if (state != State.Locked) return;
             boat.gameObject.SetActive(false);
-            bubble.SetActive(false);
         }
 
         private void Update()
@@ -88,14 +93,12 @@ namespace Tidebound
                 case State.Delivering:
                     if (boat.Sailing) break;
                     sounds.PlayHorn();
-                    Say("Ready for work!");
                     timer = 1.5f;
                     state = State.Docked;
                     break;
 
                 case State.Docked:
                     if (timer > 0f) break;
-                    bubble.SetActive(false);
                     boat.Sail(outPath, SailSeconds, SailEase.Both, Vector3.zero);
                     sounds.PlayToot(boat.transform.position);
                     state = State.GoingOut;
@@ -107,7 +110,6 @@ namespace Tidebound
                     haul = Bass ? harbor.BassBoatCatch : harbor.BoatCatch;
                     timer = fishSeconds;
                     splashTimer = 0.6f;
-                    Say("Fishing...");
                     state = State.Fishing;
                     break;
 
@@ -145,7 +147,6 @@ namespace Tidebound
 
             if (timer > 0f) return;
             SetDeckFish(haul);
-            Say("Net's full!");
             boat.Sail(returnPath, SailSeconds, SailEase.Arrive, dockHeading);
             state = State.Returning;
         }
@@ -157,7 +158,7 @@ namespace Tidebound
             if (unloaded < haul)
             {
                 unloaded++;
-                harbor.AddToCounter(kind, 1);
+                harbor.AddToCounter(kind, 1, cargo.position);
                 counter.Receive(kind, cargo.position + Vector3.up * 0.3f, 0.65f, 2.2f);
                 sounds.PlayTransfer(unloaded);
                 SetDeckFish(haul - unloaded);
@@ -165,8 +166,6 @@ namespace Tidebound
                 return;
             }
 
-            hud.Popup(boat.transform.position + Vector3.up * 3f, Bass ? "Sea bass delivered!" : "Fish delivered!", HarborHud.FishColor, 1.3f);
-            bubble.SetActive(false);
             timer = 0.6f;
             state = State.Docked;
         }
@@ -186,12 +185,6 @@ namespace Tidebound
         {
             for (int i = 0; i < deckFish.Length; i++)
                 if (deckFish[i].activeSelf != i < count) deckFish[i].SetActive(i < count);
-        }
-
-        private void Say(string text)
-        {
-            bubble.SetActive(true);
-            bubbleText.text = text;
         }
     }
 }

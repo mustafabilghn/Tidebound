@@ -14,7 +14,6 @@ namespace Tidebound
         [SerializeField] private GameObject jumper;
         [SerializeField] private Transform playerPocket;
         [SerializeField] private HarborEffects effects;
-        [SerializeField] private HarborHud hud;
         [SerializeField] private HarborAudio sounds;
 
         private const float SparkleSeconds = 0.45f;
@@ -23,6 +22,9 @@ namespace Tidebound
         private float timer;
         private float sparkle;
         private int catchesBefore;
+
+        /// <summary>Altın balık şu an sürüde mi.</summary>
+        public bool Present => present && isActiveAndEnabled;
 
         private void OnEnable()
         {
@@ -66,8 +68,6 @@ namespace Tidebound
             catchesBefore = spot.Catches;
             jumper.SetActive(true);
             effects.Sparkle(jumper.transform.position + Vector3.up * 0.6f, 30);
-            hud.Popup(jumper.transform.position + Vector3.up * 2.4f, "Golden bass!", HarborHud.GoldColor, 1.4f);
-            hud.Toast("A golden bass! Catch it at the ring before it gets away.", 3f);
             sounds.PlayGoal();
         }
 
@@ -76,9 +76,9 @@ namespace Tidebound
             int gold = harbor.Config.goldenBassGold;
             Vector3 from = spot.transform.position + Vector3.up * 0.6f;
             harbor.AddBonus(gold);
+            harbor.FoundSpecial(SpeciesId.GoldenBass, from);
             for (int i = 0; i < 8; i++) effects.FlyCoin(from, playerPocket, 0.45f + i * 0.07f, 1.2f + i % 3 * 0.5f);
             effects.Sparkle(from, 40);
-            hud.Popup(playerPocket.position + Vector3.up * 2.4f, "+" + gold + " Gold", HarborHud.GoldColor, 1.7f);
             sounds.PlayCoins();
             Leave();
         }

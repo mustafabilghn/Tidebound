@@ -19,6 +19,13 @@ namespace Tidebound
         // Oyuncunun eylemleri.
         public static readonly float Catch = Gain(-25f, -24.4f);
         public static readonly float Transfer = Gain(-32f, -20f);
+        public static readonly float Knock = Gain(-28f, -15f);
+        public const float KnockGap = 0.09f;
+        public const float KnockFloor = 0.5f;
+        public static readonly float Plate = Gain(-24f, -23.4f);
+        public static readonly float Dig = Gain(-22f, -15f);
+        public const float DigFloor = 0.6f;
+        public static readonly float Page = Gain(-27f, -28.2f);
         public static readonly float WoodStep = Gain(-34f, -14.9f);
         public static readonly float SandStep = Gain(-35f, -21.5f);
 

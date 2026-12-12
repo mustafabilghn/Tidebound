@@ -179,7 +179,7 @@ namespace Tidebound
             int taken = Take(harbor.Capacity - harbor.Carried);
             for (int i = 0; i < taken; i++)
             {
-                if (!harbor.TryCatchFish(FishKind.Crab)) break;
+                if (!harbor.TryCatchFish(FishKind.Crab, water.position)) break;
                 basket.Receive(FishKind.Crab, water.position + Vector3.up * 0.3f, 0.45f + i * 0.09f, 1.8f);
             }
 
@@ -211,7 +211,6 @@ namespace Tidebound
             readyCrab.localPosition = crabRest;
             readyCrab.gameObject.SetActive(true);
             effects.Splash(water.position, 10);
-            hud.Popup(water.position + Vector3.up * 2.2f, "Trap full!", HarborHud.GoldColor, 1.1f);
             sounds.PlayJump(water.position);
         }
     }
