@@ -17,10 +17,16 @@ namespace Tidebound
         [SerializeField] private AutoFishingBoat autoBoat;
         [SerializeField] private PierExpansion expansion;
         [SerializeField] private GuideArrow arrow;
+        [SerializeField] private HarborJournal journal;
 
         [Header("Geliştirmelerle görünenler")]
         [SerializeField] private GameObject smallBasket;
         [SerializeField] private GameObject bigBasket;
+        [SerializeField] private GameObject packBasket;
+        [Tooltip("Bigger Crate: yardımcının büyük kasası.")]
+        [SerializeField] private GameObject[] helperCrate = new GameObject[0];
+        [SerializeField] private GameObject[] deckhandNetParts = new GameObject[0];
+        [SerializeField] private GameObject[] deckhandMotorParts = new GameObject[0];
         [SerializeField] private GameObject[] basicGear = new GameObject[0];
         [SerializeField] private GameObject[] upgradedGear = new GameObject[0];
         [SerializeField] private GameObject cashier;
@@ -63,6 +69,55 @@ namespace Tidebound
         [SerializeField] private Transform crabMoneyTarget;
         [SerializeField] private Transform crabView;
 
+        [Header("Kalamar Suları")]
+        [SerializeField] private PierExpansion squidExpansion;
+        [Tooltip("İskele yapılınca beliren tezgâh, para noktası, binme halkası, kayık ve açık su.")]
+        [SerializeField] private GameObject[] squidLife = new GameObject[0];
+        [SerializeField] private CustomerBoatDirector squidBuyers;
+        [SerializeField] private Rowboat rowboat;
+        [SerializeField] private SquidWaters squidWaters;
+        [Tooltip("Bigger Hold ile kayıkta beliren parçalar.")]
+        [SerializeField] private GameObject[] holdParts = new GameObject[0];
+        [Tooltip("Faster Oars ile kayıkta beliren parçalar.")]
+        [SerializeField] private GameObject[] oarParts = new GameObject[0];
+        [SerializeField] private GameObject squidCashier;
+        [SerializeField] private GameObject deckhand;
+        [SerializeField] private Transform squidBoardTarget;
+        [SerializeField] private Transform squidMooringTarget;
+        [SerializeField] private Transform squidMoneyTarget;
+        [SerializeField] private Transform squidView;
+
+        [Header("Sahil Restoranı")]
+        [SerializeField] private PierExpansion restaurantExpansion;
+        [Tooltip("Teras yapılınca beliren ilk masalar, mutfak, para noktası ve turist teknesi.")]
+        [SerializeField] private GameObject[] restaurantLife = new GameObject[0];
+        [SerializeField] private Restaurant restaurant;
+        [Tooltip("Bütün masalar (engel olarak da); ilk üçü açılışta gelir.")]
+        [SerializeField] private RestaurantTable[] tables = new RestaurantTable[0];
+        [Tooltip("More Tables ile beliren masalar.")]
+        [SerializeField] private GameObject[] extraTables = new GameObject[0];
+        [SerializeField] private GameObject chef;
+        [SerializeField] private GameObject waiter;
+        [SerializeField] private GameObject restaurantCashier;
+        [Tooltip("Terrace Lights ile beliren süsler.")]
+        [SerializeField] private GameObject[] terraceLights = new GameObject[0];
+        [SerializeField] private Transform kitchenCounter;
+        [SerializeField] private Transform kitchenTarget;
+        [SerializeField] private Transform restaurantMoneyTarget;
+        [SerializeField] private Transform restaurantView;
+
+        [Header("Tersane")]
+        [SerializeField] private PierExpansion shipyard;
+        [SerializeField] private SteamerBuild steamer;
+        [SerializeField] private Transform shipView;
+        [SerializeField] private NetCrane crane;
+        [SerializeField] private ShipVoyage voyage;
+        [Tooltip("Ufuk adasındaki akvaryum: adadayken görev ve ipucu ondan gelir.")]
+        [SerializeField] private Aquarium aquarium;
+        [SerializeField] private DiveZone dive;
+        [SerializeField] private Transform craneTarget;
+        [SerializeField] private Transform squidCounterTarget;
+
         [Header("Ok hedefleri")]
         [SerializeField] private Transform fishingTarget;
         [SerializeField] private Transform counterTarget;
@@ -76,16 +131,30 @@ namespace Tidebound
         [Header("Kamera bakışları")]
         [SerializeField] private Transform expansionView;
         [SerializeField] private Transform horizonView;
-        [SerializeField] private GameObject horizonLabel;
 
         private string step;
+        // Ufuk adasında akvaryumun verdiği "şimdi ne yapmalıyım" satırı.
+        // Yeni bir olay (ödül, altın balık, dev kalamar) ilk görüldüğünde alttaki bildirimle anlatılır.
+        private GoldenBass golden;
+        private bool rewardTold;
+        private bool goldenSeen;
+        private bool giantSeen;
+        private int goldenTold;
+        private int giantTold;
+        private bool vipSeen;
+        private int vipTold;
         private float openFor;
         private bool horizonShown;
 
         private void Awake()
         {
+            golden = goldenBass.GetComponent<GoldenBass>();
             smallBasket.SetActive(true);
             bigBasket.SetActive(false);
+            packBasket.SetActive(false);
+            foreach (GameObject item in helperCrate) item.SetActive(false);
+            foreach (GameObject item in deckhandNetParts) item.SetActive(false);
+            foreach (GameObject item in deckhandMotorParts) item.SetActive(false);
             foreach (GameObject item in basicGear) item.SetActive(true);
             foreach (GameObject item in upgradedGear) item.SetActive(false);
             cashier.SetActive(false);
@@ -94,7 +163,6 @@ namespace Tidebound
             bassBoatNetParts.SetActive(false);
             bassBoatEngineParts.SetActive(false);
             foreach (GameObject item in pierLife) item.SetActive(false);
-            horizonLabel.SetActive(false);
             bassBuyers.enabled = false;
             foreach (GameObject item in baitParts) item.SetActive(false);
             bassCashier.SetActive(false);
@@ -105,21 +173,75 @@ namespace Tidebound
             crabBuyers.enabled = false;
             crabCashier.SetActive(false);
             crabHelper.SetActive(false);
+            foreach (GameObject item in squidLife) item.SetActive(false);
+            foreach (GameObject item in holdParts) item.SetActive(false);
+            foreach (GameObject item in oarParts) item.SetActive(false);
+            squidBuyers.enabled = false;
+            squidCashier.SetActive(false);
+            deckhand.SetActive(false);
+            foreach (GameObject item in restaurantLife) item.SetActive(false);
+            foreach (GameObject item in extraTables) item.SetActive(false);
+            foreach (GameObject item in terraceLights) item.SetActive(false);
+            chef.SetActive(false);
+            waiter.SetActive(false);
+            restaurantCashier.SetActive(false);
         }
 
-#if UNITY_EDITOR
-        /// <summary>Deneme başlangıcında kamera ufka dönüp dikkat dağıtmasın.</summary>
-        public void TestSkipHorizon()
+        /// <summary>Ufuktaki ada daha önce gösterildi mi (kayıt için).</summary>
+        public bool HorizonShown => horizonShown;
+
+        /// <summary>Ufku gösterilmiş sayar; kamera oraya dönmez.</summary>
+        public void RestoreHorizon()
         {
             horizonShown = true;
-            horizonLabel.SetActive(true);
         }
-#endif
 
         private void Start()
         {
             rig.SetUpgraded(false);
-            hud.Toast("Walk with WASD or the arrow keys. Catch fish, carry them to the stall, collect your money.", 5f);
+            if (!HarborSave.HasSave) hud.Toast("Move with WASD or the arrow keys", 4f);
+        }
+
+        // Kayıt yüklenirken ses, kıvılcım ve kamera bakışı yoktur.
+        private void Sparkle(Vector3 at, int count)
+        {
+            if (!harbor.Restoring) effects.Sparkle(at, count);
+        }
+
+        private void Fanfare()
+        {
+            if (!harbor.Restoring) sounds.PlayPurchase();
+        }
+
+        private void Look(Vector3 at, float seconds, float zoomOut = 1f)
+        {
+            if (!harbor.Restoring) cameraRig.Peek(at, seconds, zoomOut);
+        }
+
+        private void Construct(PierExpansion site, Vector3 view)
+        {
+            if (harbor.Restoring)
+            {
+                site.BuildNow();
+                // Sonraki yükseltmeler açık bölgeyi bulsun diye alan hemen döşenir.
+                OpenBuiltAreas();
+                return;
+            }
+
+            site.Build();
+            Look(view, 5f);
+        }
+
+        private void Launch(AutoFishingBoat boat, Vector3 viewOffset)
+        {
+            if (harbor.Restoring)
+            {
+                boat.ActivateDocked();
+                return;
+            }
+
+            boat.Activate();
+            Look(boat.DockPosition + viewOffset, 3f, 1.1f);
         }
 
         private void OnEnable()
@@ -134,138 +256,242 @@ namespace Tidebound
 
         private void OnPurchased(UpgradeId id)
         {
-            sounds.PlayPurchase();
-            effects.Sparkle(padTargets[(int)id].position + Vector3.down * 2.8f, 30);
+            Fanfare();
+            Sparkle(padTargets[(int)id].position + Vector3.down * 2.8f, 30);
 
             switch (id)
             {
                 case UpgradeId.Basket:
                     smallBasket.SetActive(false);
                     bigBasket.SetActive(true);
-                    hud.Toast("Big Basket: you can carry more fish now.", 3.5f);
                     break;
 
                 case UpgradeId.Net:
                     rig.SetUpgraded(true);
                     foreach (GameObject item in basicGear) item.SetActive(false);
                     Reveal(upgradedGear);
-                    hud.Toast("Advanced Fishing Net: you catch fish faster now.", 3.5f);
                     break;
 
                 case UpgradeId.Boots:
                     foreach (Renderer part in playerSkin) part.sharedMaterial = fastBootsMaterial;
-                    hud.Toast("Speed Boots: you walk faster now.", 3.5f);
                     break;
 
                 case UpgradeId.Cashier:
                     cashier.SetActive(true);
                     walkArea.AddBlocker(cashier.transform.position, 0.28f);
-                    effects.Sparkle(cashier.transform.position + Vector3.up, 24);
-                    hud.Toast("Cashier hired: your money gets collected for you.", 3.5f);
+                    Sparkle(cashier.transform.position + Vector3.up, 24);
                     break;
 
                 case UpgradeId.Boat:
-                    autoBoat.Activate();
-                    cameraRig.Peek(autoBoat.DockPosition + new Vector3(-1f, 0f, 4f), 3f, 1.1f);
-                    hud.Toast("The auto boat is on its way! It unloads its catch straight onto your stall.", 4f);
+                    Launch(autoBoat, new Vector3(-1f, 0f, 4f));
                     break;
 
                 case UpgradeId.BoatNet:
                     UpgradeBoat(autoBoat, boatNetParts);
-                    hud.Toast("Bigger Boat Net: your boat brings back more fish now.", 4f);
                     break;
 
                 case UpgradeId.BoatEngine:
                     UpgradeBoat(autoBoat, boatEngineParts);
-                    hud.Toast("Powerful Engine: boat trips are much shorter now.", 4f);
                     break;
 
                 case UpgradeId.LevrekPier:
-                    expansion.Build();
-                    cameraRig.Peek(expansionView.position, 5f);
-                    hud.Toast("Building Sea Bass Cove!", 3f);
+                    Construct(expansion, expansionView.position);
                     break;
 
                 case UpgradeId.BassRod:
                     rig.SetBassRodOwned(true);
-                    hud.Toast("Double Rod: sea bass bite faster now.", 4f);
                     break;
 
                 case UpgradeId.BassBait:
                     Reveal(baitParts);
-                    hud.Toast("Bait Bucket: the fish stick around longer now.", 4f);
                     break;
 
                 case UpgradeId.BassCashier:
                     bassCashier.SetActive(true);
                     walkArea.AddBlocker(bassCashier.transform.position, 0.28f);
-                    effects.Sparkle(bassCashier.transform.position + Vector3.up, 24);
-                    hud.Toast("Sea Bass Cashier hired: your bass money gets collected for you.", 4f);
+                    Sparkle(bassCashier.transform.position + Vector3.up, 24);
                     break;
 
                 case UpgradeId.GoldenBass:
                     goldenBass.SetActive(true);
-                    hud.Toast("Golden Bass: now and then a golden one shows up. Catch it before it gets away!", 5f);
                     break;
 
                 case UpgradeId.BassBoat:
-                    bassBoat.Activate();
-                    cameraRig.Peek(bassBoat.DockPosition + new Vector3(-1f, 0f, 3f), 3f, 1.1f);
-                    hud.Toast("The bass boat is on its way! It unloads its catch straight onto the cove stall.", 4.5f);
+                    Launch(bassBoat, new Vector3(-1f, 0f, 3f));
                     break;
 
                 case UpgradeId.BassBoatNet:
                     UpgradeBoat(bassBoat, bassBoatNetParts);
-                    hud.Toast("Bigger Bass Net: the bass boat brings back more fish now.", 4f);
                     break;
 
                 case UpgradeId.BassBoatEngine:
                     UpgradeBoat(bassBoat, bassBoatEngineParts);
-                    hud.Toast("Powerful Bass Engine: the bass boat fishes faster and gets back sooner.", 4f);
                     break;
 
                 case UpgradeId.CrabCove:
-                    crabExpansion.Build();
-                    cameraRig.Peek(crabView.position, 5f);
-                    hud.Toast("Building Crab Cove!", 3f);
+                    Construct(crabExpansion, crabView.position);
                     break;
 
                 case UpgradeId.MoreTraps:
                     Reveal(extraTraps);
-                    hud.Toast("More Traps: two extra traps are ready to drop.", 4f);
                     break;
 
                 case UpgradeId.TastyBait:
                     Reveal(trapBait);
-                    hud.Toast("Tasty Bait: your traps fill faster now.", 4f);
                     break;
 
                 case UpgradeId.BiggerTraps:
                     foreach (CrabTrap trap in traps)
-                        if (trap.isActiveAndEnabled) effects.Sparkle(trap.transform.position + Vector3.up, 18);
-                    hud.Toast("Bigger Traps: every haul brings up more crabs.", 4f);
+                        if (trap.isActiveAndEnabled) Sparkle(trap.transform.position + Vector3.up, 18);
                     break;
 
                 case UpgradeId.CrabCashier:
                     crabCashier.SetActive(true);
                     walkArea.AddBlocker(crabCashier.transform.position, 0.28f);
-                    effects.Sparkle(crabCashier.transform.position + Vector3.up, 24);
-                    hud.Toast("Crab Cashier hired: your crab money gets collected for you.", 4f);
+                    Sparkle(crabCashier.transform.position + Vector3.up, 24);
+                    break;
+
+                case UpgradeId.PackBasket:
+                    bigBasket.SetActive(false);
+                    packBasket.SetActive(true);
+                    Sparkle(packBasket.transform.position + Vector3.up * 0.6f, 30);
+                    break;
+
+                case UpgradeId.HelperCrate:
+                    Reveal(helperCrate);
+                    break;
+
+                case UpgradeId.QuickHelper:
+                    Sparkle(crabHelper.transform.position + Vector3.up, 30);
+                    break;
+
+                case UpgradeId.DeckhandNet:
+                    Reveal(deckhandNetParts);
+                    break;
+
+                case UpgradeId.DeckhandMotor:
+                    Reveal(deckhandMotorParts);
                     break;
 
                 case UpgradeId.CrabHelper:
                     crabHelper.SetActive(true);
-                    effects.Sparkle(crabHelper.transform.position + Vector3.up, 30);
-                    hud.Toast("Crab Helper hired: they haul your traps and stock the crab stall.", 4.5f);
+                    Sparkle(crabHelper.transform.position + Vector3.up, 30);
+                    break;
+
+                case UpgradeId.SquidWaters:
+                    Construct(squidExpansion, squidView.position);
+                    break;
+
+                case UpgradeId.BiggerHold:
+                    Reveal(holdParts);
+                    break;
+
+                case UpgradeId.FasterOars:
+                    Reveal(oarParts);
+                    break;
+
+                case UpgradeId.BrightLantern:
+                    Sparkle(rowboat.transform.position + Vector3.up * 1.5f, 30);
+                    break;
+
+                case UpgradeId.SquidCashier:
+                    squidCashier.SetActive(true);
+                    walkArea.AddBlocker(squidCashier.transform.position, 0.28f);
+                    Sparkle(squidCashier.transform.position + Vector3.up, 24);
+                    break;
+
+                case UpgradeId.Deckhand:
+                    deckhand.SetActive(true);
+                    Sparkle(deckhand.transform.position + Vector3.up, 30);
+                    break;
+
+                case UpgradeId.SeasideRestaurant:
+                    Construct(restaurantExpansion, restaurantView.position);
+                    break;
+
+                case UpgradeId.MoreTables:
+                    Reveal(extraTables);
+                    foreach (GameObject item in extraTables) walkArea.AddBlocker(item.transform.position, 0.45f);
+                    break;
+
+                case UpgradeId.Chef:
+                    chef.SetActive(true);
+                    Sparkle(chef.transform.position + Vector3.up, 24);
+                    break;
+
+                case UpgradeId.Waiter:
+                    waiter.SetActive(true);
+                    Sparkle(waiter.transform.position + Vector3.up, 24);
+                    break;
+
+                case UpgradeId.WaiterTray:
+                case UpgradeId.QuickWaiter:
+                    Sparkle(waiter.transform.position + Vector3.up, 30);
+                    break;
+
+                case UpgradeId.VipGuests:
+                    // Yeni bir şey görünmez; ilk VIP kısa süre sonra gelir ve ipucu yazısı ne yapılacağını söyler.
+                    break;
+
+                case UpgradeId.RestaurantCashier:
+                    restaurantCashier.SetActive(true);
+                    walkArea.AddBlocker(restaurantCashier.transform.position, 0.28f);
+                    Sparkle(restaurantCashier.transform.position + Vector3.up, 24);
+                    break;
+
+                case UpgradeId.TerraceLights:
+                    Reveal(terraceLights);
+                    break;
+
+                case UpgradeId.Shipyard:
+                    Construct(shipyard, shipView.position);
+                    if (harbor.Restoring) steamer.PlaceNow(SteamerPart.Ribs);
+                    // İskele bitince kaburgalar da çakılır; kamera ikisini de izler.
+                    Look(shipView.position, 7.5f);
+                    break;
+
+                case UpgradeId.ShipHull:
+                    Raise(SteamerPart.Hull);
+                    break;
+
+                case UpgradeId.ShipCabin:
+                    Raise(SteamerPart.Cabin);
+                    break;
+
+                case UpgradeId.ShipFunnel:
+                    Raise(SteamerPart.Funnel);
                     break;
             }
+        }
+
+        private void Raise(SteamerPart part)
+        {
+            if (harbor.Restoring)
+            {
+                steamer.PlaceNow(part);
+                return;
+            }
+
+            float seconds = steamer.Place(part);
+            Look(shipView.position, seconds + 1.2f, 0.78f);
+        }
+
+        /// <summary>Teras bitince masalar, mutfak ve tekne belirir; masalar ve mutfak tezgâhı engel olur.</summary>
+        private void OpenRestaurant()
+        {
+            walkArea.RestaurantOpen = true;
+            Reveal(restaurantLife);
+            foreach (RestaurantTable table in tables)
+                if (table.gameObject.activeInHierarchy) walkArea.AddBlocker(table.transform.position, 0.45f);
+            walkArea.AddBlocker(kitchenCounter.position + Vector3.left * 0.45f, 0.42f);
+            walkArea.AddBlocker(kitchenCounter.position + Vector3.right * 0.45f, 0.42f);
+            Fanfare();
         }
 
         private void UpgradeBoat(AutoFishingBoat boat, GameObject parts)
         {
             parts.SetActive(true);
-            effects.Sparkle(boat.Position + Vector3.up * 1.5f, 40);
-            hud.Popup(boat.Position + Vector3.up * 3.5f, "Boat upgraded!", HarborHud.GoldColor, 1.3f);
+            Sparkle(boat.Position + Vector3.up * 1.5f, 40);
         }
 
         private void Reveal(GameObject[] items)
@@ -273,33 +499,19 @@ namespace Tidebound
             foreach (GameObject item in items)
             {
                 item.SetActive(true);
-                effects.Sparkle(item.transform.position + Vector3.up, 18);
+                Sparkle(item.transform.position + Vector3.up, 18);
             }
         }
 
-        private void Update()
+        /// <summary>İnşaatı biten bölgeyi yürünebilir yapar ve içindekileri gösterir.</summary>
+        private void OpenBuiltAreas()
         {
-            if (expansion.IsOpen)
+            if (expansion.IsOpen && !walkArea.ExpansionOpen)
             {
-                if (!walkArea.ExpansionOpen)
-                {
-                    walkArea.ExpansionOpen = true;
-                    Reveal(pierLife);
-                    bassBuyers.enabled = true;
-                    sounds.PlayPurchase();
-                    hud.Toast("Sea Bass Cove is open! Sea bass sell for more. Follow the school.", 5f);
-                }
-
-                openFor += Time.deltaTime;
-                // Önce oyuncu yeni alanı tanısın: ilk levrek parası toplanmadan ufka bakılmaz.
-                if (!horizonShown && openFor >= harbor.Config.horizonDelaySeconds && harbor.CollectedCount(FishKind.Bass) > 0)
-                {
-                    horizonShown = true;
-                    horizonLabel.SetActive(true);
-                    sounds.PlayHorn();
-                    hud.Toast("A new fishing ground has appeared on the horizon!", 5.5f);
-                    cameraRig.Peek(horizonView.position, 6f, 1.25f);
-                }
+                walkArea.ExpansionOpen = true;
+                Reveal(pierLife);
+                bassBuyers.enabled = true;
+                Fanfare();
             }
 
             if (crabExpansion.IsOpen && !walkArea.CrabOpen)
@@ -307,11 +519,86 @@ namespace Tidebound
                 walkArea.CrabOpen = true;
                 Reveal(crabLife);
                 crabBuyers.enabled = true;
-                sounds.PlayPurchase();
-                hud.Toast("Crab Cove is open! Drop your traps and come back when they're full.", 5f);
+                Fanfare();
+            }
+
+            if (squidExpansion.IsOpen && !walkArea.SquidOpen)
+            {
+                walkArea.SquidOpen = true;
+                Reveal(squidLife);
+                squidBuyers.enabled = true;
+                Fanfare();
+            }
+
+            if (restaurantExpansion.IsOpen && !walkArea.RestaurantOpen) OpenRestaurant();
+
+            if (shipyard.IsOpen && !walkArea.ShipyardOpen)
+            {
+                walkArea.ShipyardOpen = true;
+                Fanfare();
+            }
+        }
+
+        private void Update()
+        {
+            OpenBuiltAreas();
+
+            if (expansion.IsOpen)
+            {
+                openFor += Time.deltaTime;
+                // Önce oyuncu yeni alanı tanısın: ilk levrek parası toplanmadan ufka bakılmaz.
+                if (!horizonShown && openFor >= harbor.Config.horizonDelaySeconds && harbor.CollectedCount(FishKind.Bass) > 0)
+                {
+                    horizonShown = true;
+                    sounds.PlayHorn();
+                    cameraRig.Peek(horizonView.position, 6f, 1.25f);
+                }
             }
 
             UpdateGoal();
+            Explain();
+        }
+
+        /// <summary>Kendiliğinden anlaşılmayan olaylar: ne olduğunu ve ne yapılacağını söyler.</summary>
+        private void Explain()
+        {
+            // Su altında yalnızca dalışın kendi bildirimleri çıkar; ödül bildirimi yüzeye dönünce gelir.
+            if (dive != null && dive.Diving) return;
+
+            bool reward = journal.HasReward;
+            if (reward && !rewardTold)
+                hud.Toast("New fish found! Press J and click its card to claim your reward", 6f);
+            rewardTold = reward;
+
+            // Evin olayları (altın balık, dev kalamar, VIP konuk) yalnızca evdeyken bildirilir; adada ada bilgisi görünür.
+            if (voyage.Away || voyage.Where != ShipVoyage.Place.Home) return;
+
+            bool shining = golden != null && golden.Present;
+            if (shining && !goldenSeen && goldenTold < 2)
+            {
+                goldenTold++;
+                hud.Toast("A Golden Bass! Catch a fish in the bass ring now for bonus gold", 5f);
+            }
+
+            goldenSeen = shining;
+
+            bool giant = squidWaters.isActiveAndEnabled && squidWaters.GiantAvailable;
+            if (giant && !giantSeen && giantTold < 2)
+            {
+                giantTold++;
+                hud.Toast("A giant squid! Row your boat over it and hold still for bonus gold", 5f);
+            }
+
+            giantSeen = giant;
+
+            bool vip = VipTable() != null;
+            if (vip && !vipSeen && vipTold < 2)
+            {
+                vipTold++;
+                hud.Toast("A VIP guest! Cook their dish yourself at the kitchen window for a big reward", 6f);
+            }
+
+            vipSeen = vip;
         }
 
         private void UpdateGoal()
@@ -363,18 +650,66 @@ namespace Tidebound
             {
                 CrabGoal(out key, out text, out target);
             }
+            else if (next >= UpgradeId.BiggerHold && !squidExpansion.IsOpen)
+            {
+                key = "squid-building";
+                text = "Building Squid Dock...";
+                target = null;
+            }
+            else if (squidExpansion.IsOpen && harbor.CollectedCount(FishKind.Squid) == 0)
+            {
+                SquidGoal(out key, out text, out target);
+            }
+            else if (next > UpgradeId.SeasideRestaurant && !restaurantExpansion.IsOpen)
+            {
+                key = "restaurant-building";
+                text = "Building the Seaside Restaurant...";
+                target = null;
+            }
+            else if (restaurantExpansion.IsOpen && harbor.CollectedCount(FishKind.Dish) == 0)
+            {
+                RestaurantGoal(out key, out text, out target);
+            }
+            else if (next > UpgradeId.Shipyard && !shipyard.IsOpen)
+            {
+                key = "shipyard-building";
+                text = "Building the Shipyard...";
+                target = null;
+            }
+            else if (shipyard.IsOpen && harbor.CraneSold == 0 && next.HasValue && harbor.Gold < harbor.PriceOf(next.Value))
+            {
+                // İlk vinç turu: çekiş, her balık kendi tezgâhına, sonra alıcılar öder.
+                bool loaded = harbor.CraneCarriedTotal > 0;
+                bool selling = !loaded && harbor.CraneOnStalls > 0;
+                key = loaded ? "crane-deliver" : selling ? "crane-sell" : "crane-haul";
+                text = loaded ? "Take each catch to its own stall"
+                    : selling ? "Buyers pay extra for your crane catch"
+                    : "Earn ship money with the net crane";
+                target = CraneWorkTarget();
+            }
             else if (next.HasValue)
             {
                 key = next.Value.ToString();
                 int price = harbor.PriceOf(next.Value);
-                text = $"Next: {Harbor.NameOf(next.Value)}  ({Mathf.Min(harbor.Gold, price)}/{price} Gold)";
+                text = $"Next: {Harbor.NameOf(next.Value)}  ({GoldText.Short(Mathf.Min(harbor.Gold, price))}/{GoldText.Short(price)} Gold)";
                 target = NextTarget(next.Value, price);
+            }
+            else if (dive != null && dive.Diving)
+            {
+                key = "diving";
+                text = dive.Goal;
+                target = null;
+            }
+            else if (!voyage.Away && voyage.Where == ShipVoyage.Place.Island)
+            {
+                // Ufuk adası: görevi ve ipucunu akvaryum söyler.
+                aquarium.Describe(out key, out text, out _, out target);
             }
             else
             {
-                key = "done";
-                text = "Crab Cove is complete and runs itself. A new area comes next.";
-                target = null;
+                key = voyage.Away ? "voyage" : "done";
+                text = voyage.Away ? "Voyage under way" : "Your steamer is ready! Sail to the island on the horizon";
+                target = harbor.CraneCarriedTotal > 0 && !voyage.Away ? CraneCounter() : voyage.GuideTarget;
             }
 
             bool changed = key != step;
@@ -384,8 +719,12 @@ namespace Tidebound
 
             // Oyuncu zaten balık tutuyorsa ok dikkat dağıtmasın.
             if (target == fishingTarget && fishingSpot.IsFishing || target == bassTarget && bassSpot.IsFishing) target = null;
+            if (target == craneTarget && crane.Busy) target = null;
             arrow.SetTarget(target);
         }
+
+        /// <summary>VIP konuğun yemek beklediği masa; yoksa null.</summary>
+        private RestaurantTable VipTable() => restaurant.isActiveAndEnabled ? restaurant.VipWaiting : null;
 
         /// <summary>Levrek Koyu'nda ilk tur adım adım gösterilir, sonra oyuncu serbest kalır.</summary>
         private void BassGoal(out string key, out string text, out Transform target)
@@ -509,10 +848,113 @@ namespace Tidebound
             return carrying ? crabCounterTarget : null;
         }
 
+        /// <summary>Kalamar Suları'nda ilk tur: kayığa bin, topla, iskeleye dön, parayı topla.</summary>
+        private void SquidGoal(out string key, out string text, out Transform target)
+        {
+            const FishKind squid = FishKind.Squid;
+            bool aboard = rowboat.Aboard;
+
+            if (harbor.CaughtByHand(squid) == 0)
+            {
+                key = aboard ? "squid-scoop" : "squid-board";
+                text = aboard ? "Row over a squid school and hold still" : "Board your boat at the end of Squid Dock";
+                target = aboard ? ShoalTarget() : squidBoardTarget;
+            }
+            else if (harbor.DeliveredByHand(squid) == 0)
+            {
+                if (!aboard)
+                {
+                    key = "squid-unload";
+                    text = "Unloading your catch...";
+                    target = harbor.Hold > 0 ? null : squidBoardTarget;
+                }
+                else
+                {
+                    key = harbor.HoldFull ? "squid-return" : "squid-fill";
+                    text = harbor.HoldFull ? "Hold full! Row back to the mooring ring" : "Fill your hold, then row back to the dock";
+                    target = harbor.HoldFull ? squidMooringTarget : ShoalTarget();
+                }
+            }
+            else
+            {
+                bool waiting = harbor.MoneyOf(squid) == 0;
+                key = "squid-collect";
+                text = waiting ? "A squid buyer is coming" : "Collect your squid money";
+                target = waiting ? null : aboard ? squidMooringTarget : squidMoneyTarget;
+            }
+        }
+
+        /// <summary>Kayığa en yakın sürünün üstü; sürü yoksa bağlama yeri.</summary>
+        private Transform ShoalTarget()
+        {
+            SquidShoal shoal = squidWaters.Nearest(rowboat.transform.position);
+            return shoal != null ? shoal.Marker : squidMooringTarget;
+        }
+
+        /// <summary>Kalamar yükseltmesi için altın biriktirirken gidilecek yer.</summary>
+        private Transform SquidWorkTarget(int price)
+        {
+            int waiting = harbor.MoneyOf(FishKind.Squid);
+            bool collects = !harbor.Owns(UpgradeId.SquidCashier);
+            bool fetch = collects && waiting > 0 && ((long)harbor.Gold + waiting >= price || waiting >= 60);
+            if (!rowboat.Aboard) return fetch ? squidMoneyTarget : squidBoardTarget;
+            if (fetch || harbor.HoldFull) return squidMooringTarget;
+            return squidWaters.GiantAvailable ? squidWaters.GiantMarker : ShoalTarget();
+        }
+
+        /// <summary>Restoranda ilk tur: pişir, masaya götür, hesabı topla.</summary>
+        private void RestaurantGoal(out string key, out string text, out Transform target)
+        {
+            RestaurantTable held = restaurant.HeldTable;
+            if (held != null)
+            {
+                key = "dish-serve";
+                text = "Take the plate to the table";
+                target = held.Marker;
+            }
+            else if (harbor.MoneyOf(FishKind.Dish) > 0)
+            {
+                key = "dish-collect";
+                text = "Collect the restaurant money";
+                target = restaurantMoneyTarget;
+            }
+            else if (restaurant.NextCookable() != null)
+            {
+                key = "dish-cook";
+                text = "Cook at the kitchen window";
+                target = kitchenTarget;
+            }
+            else
+            {
+                key = "dish-wait";
+                text = "Guests are on their way to the terrace";
+                target = null;
+            }
+        }
+
+        /// <summary>Restoran yükseltmesi için altın biriktirirken gidilecek yer.</summary>
+        private Transform RestaurantWorkTarget(int price)
+        {
+            RestaurantTable vip = VipTable();
+            if (vip != null && restaurant.Holds(vip)) return vip.Marker;
+            RestaurantTable held = restaurant.HeldTable;
+            if (held != null) return held.Marker;
+            if (vip != null) return rowboat.Aboard ? squidMooringTarget : kitchenTarget;
+            int waiting = harbor.MoneyOf(FishKind.Dish);
+            bool collects = !harbor.Owns(UpgradeId.RestaurantCashier);
+            if (collects && waiting > 0 && ((long)harbor.Gold + waiting >= price || waiting >= 500)) return restaurantMoneyTarget;
+            if (restaurant.ReadyCount > 0 && !harbor.Owns(UpgradeId.Waiter)) return kitchenTarget;
+            if (!harbor.Owns(UpgradeId.Chef) && restaurant.NextCookable() != null) return kitchenTarget;
+            return null;
+        }
+
         /// <summary>Sıradaki geliştirmeye en hızlı götüren yer.</summary>
         private Transform NextTarget(UpgradeId next, int price)
         {
-            if (harbor.Gold >= price) return padTargets[(int)next];
+            if (harbor.Gold >= price) return rowboat.Aboard ? squidMooringTarget : padTargets[(int)next];
+            if (next > UpgradeId.Shipyard) return CraneWorkTarget();
+            if (next > UpgradeId.SeasideRestaurant) return RestaurantWorkTarget(price);
+            if (next >= UpgradeId.BiggerHold) return SquidWorkTarget(price);
             if (next >= UpgradeId.MoreTraps) return CrabWorkTarget(price);
             if (next >= UpgradeId.BassRod) return BassWorkTarget(price);
 
@@ -523,6 +965,20 @@ namespace Tidebound
 
             return WorkTarget();
         }
+
+        /// <summary>Gemi parası biriktirirken: yük varsa tezgâhı, yoksa vinç.</summary>
+        private Transform CraneWorkTarget()
+        {
+            if (rowboat.Aboard) return squidMooringTarget;
+            if (harbor.CraneCarriedTotal > 0) return CraneCounter();
+            return harbor.Capacity - harbor.Carried < 4 ? CarriedCounter() : craneTarget;
+        }
+
+        // Adayı tek turda dolaştıran sıra: sardalya, kalamar, yengeç, levrek.
+        private Transform CraneCounter() => harbor.CraneCarried(FishKind.Sardine) > 0 ? counterTarget
+            : harbor.CraneCarried(FishKind.Squid) > 0 ? squidCounterTarget
+            : harbor.CraneCarried(FishKind.Crab) > 0 ? crabCounterTarget
+            : bassCounterTarget;
 
         private Transform WorkTarget() => harbor.BasketFull ? counterTarget : fishingTarget;
     }

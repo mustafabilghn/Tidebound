@@ -8,6 +8,8 @@ Shader "Tidebound/Glow"
         _Billboard ("Face Camera", Float) = 0
         // 1 = add light, 2 = brighten what is underneath (DstColor).
         _SrcBlend ("Source Blend", Float) = 1
+        // 1 = rectangle with soft edges, brighter towards the top (lit water in a tank, LED strips).
+        _Box ("Box Shaped", Float) = 0
     }
 
     SubShader
@@ -31,6 +33,7 @@ Shader "Tidebound/Glow"
                 half4 _Color;
                 float _Billboard;
                 float _SrcBlend;
+                float _Box;
             CBUFFER_END
 
             float _TideGlow;
@@ -77,6 +80,13 @@ Shader "Tidebound/Glow"
             {
                 float falloff = saturate(1.0 - dot(input.corner, input.corner));
                 falloff *= falloff;
+                if (_Box > 0.5)
+                {
+                    float2 c2 = input.corner * input.corner;
+                    float2 edge = saturate(1.0 - c2 * c2 * c2);
+                    falloff = edge.x * edge.y * lerp(0.6, 1.0, input.corner.y * 0.5 + 0.5);
+                }
+
                 float flicker = 0.94 + 0.06 * sin(_Time.y * 3.1 + input.phase);
                 half3 light = _Color.rgb * input.color.rgb * (input.color.a * falloff * flicker * _TideGlow);
                 return half4(light, 1.0);

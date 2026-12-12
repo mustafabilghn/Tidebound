@@ -14,7 +14,6 @@ namespace Tidebound
         [SerializeField] private FishKind kind;
         [SerializeField] private HarborPlayer player;
         [SerializeField] private HarborEffects effects;
-        [SerializeField] private HarborHud hud;
         [SerializeField] private HarborAudio sounds;
         [SerializeField, Min(0.3f)] private float radius = 1f;
         [SerializeField] private Transform marker;
@@ -39,11 +38,14 @@ namespace Tidebound
                 lastAmount = amount;
                 int shown = Mathf.Clamp(amount, 0, coins.Length);
                 for (int i = 0; i < coins.Length; i++) coins[i].SetActive(i < shown);
-                label.SetActive(amount > 0);
-                labelText.text = $"{amount} Gold";
+                labelText.text = $"{GoldText.Short(amount)} Gold";
             }
 
-            bool cashier = harbor.Owns(Harbor.CashierFor(kind));
+            // Bilet masasının kasiyeri yoktur: akvaryum parasını oyuncu yürüyerek toplar.
+            bool cashier = kind != FishKind.Tickets && harbor.Owns(Harbor.CashierFor(kind));
+            // Kasiyer parayı kendisi toplar; o zaman tutar yazısı gereksiz.
+            bool showLabel = amount > 0 && !cashier;
+            if (label.activeSelf != showLabel) label.SetActive(showLabel);
             float pulse = amount > 0 && !cashier ? 1f + Mathf.Sin(Time.time * 5f) * 0.07f : 1f;
             marker.localScale = new Vector3(pulse, 1f, pulse);
 
@@ -79,7 +81,6 @@ namespace Tidebound
             }
 
             effects.Sparkle(transform.position + Vector3.up * 0.4f, 14);
-            hud.Popup(transform.position + Vector3.up * 2f, $"+{gold} Gold", HarborHud.GoldColor, 1.3f);
             sounds.PlayCoins();
         }
     }

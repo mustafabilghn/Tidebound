@@ -13,7 +13,6 @@ namespace Tidebound
         [Tooltip("Suda zıplayan balıkların toplandığı nesne.")]
         [SerializeField] private Transform school;
         [SerializeField] private HarborEffects effects;
-        [SerializeField] private HarborHud hud;
         [SerializeField] private HarborAudio sounds;
         [Tooltip("Halkanın güvertedeki yerleri.")]
         [SerializeField] private Vector3[] ringSpots = new Vector3[0];
@@ -59,7 +58,6 @@ namespace Tidebound
             current = (current + Random.Range(1, ringSpots.Length)) % ringSpots.Length;
             travel = 0f;
             spot.SetAvailable(false);
-            hud.Popup(spot.transform.position + Vector3.up * 3.2f, "The school swam away!", HarborHud.FishColor, 1.4f);
             sounds.PlaySplash(from);
         }
 

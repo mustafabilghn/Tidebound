@@ -24,7 +24,11 @@ namespace Tidebound.EditorTools
 
         private static readonly Color Sky = new Color(0.60f, 0.83f, 0.90f);
         private static readonly Vector2 HomeIsland = new Vector2(-8.2f, 2.2f);
-        private static readonly Vector2 HorizonIsland = new Vector2(14.5f, 37f);
+        // Ufuk adasının feneri yanar mı: lamba camı, gece parıltısı ve dönen hüzme. Şimdilik hayır.
+        private static readonly bool HorizonLighthouseLit = false;
+        private const float LighthouseScale = 1.8f;
+        // Ufuk adasının iskelesinin yeri (adanın merkezi artık HorizonCenter).
+        private static readonly Vector2 HorizonIsland = new Vector2(14.5f, 37f + HorizonShift);
 
         private readonly List<WalkArea.Blocker> blockers = new List<WalkArea.Blocker>();
         private HarborPalette p;
@@ -44,6 +48,8 @@ namespace Tidebound.EditorTools
         private Material[] bassMaterials;
         private Mesh crabMesh;
         private Material[] crabMaterials;
+        private Mesh squidMesh;
+        private Material[] squidMaterials;
         private Mesh dropMesh;
         private Mesh flakeMesh;
         private Renderer[] playerSkin;
@@ -120,6 +126,7 @@ namespace Tidebound.EditorTools
             world = Empty("Dunya", null).transform;
             effects = BuildEffects();
             hud = BuildHud();
+            BuildJournal();
 
             BuildOcean();
             BuildHomeIsland();
@@ -128,15 +135,16 @@ namespace Tidebound.EditorTools
             BuildAmbience();
 
             HarborPlayer player = BuildPlayer(out FishingRig rig);
-            FishStack basket = BuildBasket(player, out GameObject smallBasket, out GameObject bigBasket);
+            FishStack basket = BuildBasket(player, out GameObject smallBasket, out GameObject bigBasket,
+                out GameObject packBasket);
             FishStack counter = BuildCounter("SatisTezgahi", FishKind.Sardine, CounterPosition, p.Teal, p.FishBody,
                 fishMaterials, "SalesCounter");
             BuildDropZone("TezgahaBirak", FishKind.Sardine, CounterDrop, player, basket, counter);
-            GameObject cashier = BuildCashier("Kasiyer", CashierPosition, 190f, p.CashierSkin, p.Teal, out Transform cashierPocket);
+            GameObject cashier = BuildCashier("Kasiyer", CashierPosition, 190f, Townsfolk.Cashier, out Transform cashierPocket);
             Transform playerPocket = Empty("Cep", player.transform, new Vector3(0f, 1f, 0f)).transform;
             MoneyPile money = BuildMoney("ParaNoktasi", FishKind.Sardine, MoneyPosition, player, playerPocket, cashierPocket);
             FishingSpot spot = BuildFishing(player, rig, basket, out GameObject[] basicGear, out GameObject[] upgradedGear);
-            BuildCustomerBoat("MusteriTeknesi", FishKind.Sardine, systems.transform, counter, money, new[]
+            CustomerBoatDirector sardineBuyers = BuildCustomerBoat("MusteriTeknesi", FishKind.Sardine, systems.transform, counter, money, new[]
             {
                 new Vector3(27f, 0f, -12f), new Vector3(15f, 0f, -9f), new Vector3(8.9f, 0f, -4.6f), CustomerDock
             }, new[]
@@ -146,11 +154,12 @@ namespace Tidebound.EditorTools
             AutoFishingBoat autoBoat = BuildAutoBoat("OtomatikTekne", FishKind.Sardine, BoatDock, Vector3.right, systems.transform,
                 counter, new[]
                 {
-                    new Vector3(-14f, 0f, 40f), new Vector3(-5f, 0f, 22f), new Vector3(-0.8f, 0f, 10f),
-                    new Vector3(-1.5f, 0f, 5.9f), BoatDock
+                    new Vector3(-14f, 0f, 40f), new Vector3(-5f, 0f, 22f), new Vector3(-0.2f, 0f, 10f),
+                    new Vector3(-0.9f, 0f, 6f), BoatDock
                 }, new[] { BoatDock, new Vector3(4.5f, 0f, 5.7f), new Vector3(8.0f, 0f, 7.8f), BoatGround }, new[]
                 {
-                    BoatGround, new Vector3(7.2f, 0f, 13.4f), new Vector3(1.6f, 0f, 10.4f), new Vector3(-1.7f, 0f, 6.6f),
+                    // Squid Dock'un doğusundan geçer.
+                    BoatGround, new Vector3(7.2f, 0f, 13.4f), new Vector3(1.8f, 0f, 10.4f), new Vector3(-0.9f, 0f, 6.7f),
                     BoatDock
                 }, out GameObject boatNetParts,
                 out GameObject boatEngineParts);
@@ -159,18 +168,45 @@ namespace Tidebound.EditorTools
             LevrekBay bay = BuildLevrekBay(systems.transform, player, rig, basket, playerPocket);
             PierExpansion crabPier = BuildCrabPier();
             CrabBay crabBay = BuildCrabCove(systems.transform, player, basket, playerPocket);
-            // Koy yükseltme noktaları kendi koyu bitmeden görünmez. Yengeç Koyu'nun kendisi adadan satın alınır.
+            PierExpansion squidPier = BuildSquidPier();
+            SquidBay squidBay = BuildSquidWaters(systems.transform, player, playerPocket);
+            // Koy yükseltme noktaları kendi koyu bitmeden görünmez. Yeni bir koyun kendisi ise açık yerden satın alınır.
             for (int i = (int)UpgradeId.BassRod; i < (int)UpgradeId.CrabCove; i++)
                 Set(pads[i].GetComponent<UpgradePad>(), "gate", expansion);
-            for (int i = (int)UpgradeId.MoreTraps; i < pads.Length; i++)
+            for (int i = (int)UpgradeId.MoreTraps; i < (int)UpgradeId.SquidWaters; i++)
                 Set(pads[i].GetComponent<UpgradePad>(), "gate", crabPier);
+            for (int i = (int)UpgradeId.BiggerHold; i < (int)UpgradeId.SeasideRestaurant; i++)
+                Set(pads[i].GetComponent<UpgradePad>(), "gate", squidPier);
+            PierExpansion terrace = BuildTerrace();
+            DiningBay dining = BuildRestaurant(systems.transform, player, playerPocket);
+            for (int i = (int)UpgradeId.SeasideRestaurant + 1; i <= (int)UpgradeId.QuickWaiter; i++)
+                Set(pads[i].GetComponent<UpgradePad>(), "gate", terrace);
+            PierExpansion shipyard = BuildShipyard();
+            SteamerBuild steamer = BuildSteamer(shipyard);
+            NetCrane crane = BuildNetCrane(shipyard.transform.Find("TersaneSusleri"), player, basket);
+            ShipVoyage voyage = BuildVoyage(steamer, player, sardineBuyers);
+            // Kalamar tezgâhı yaya olarak yalnız vinç kalamarı alır; halkası o zaman görünür.
+            GameObject squidDrop = BuildDropZone("KalamarTezgahaBirak", FishKind.Squid, SquidDrop, player, basket,
+                world.Find("KalamarTezgahi").GetComponent<FishStack>());
+            Set(squidDrop.GetComponent<TransferZone>(), "hideWhenEmpty", true);
+            for (int i = (int)UpgradeId.ShipHull; i <= (int)UpgradeId.ShipFunnel; i++)
+                Set(pads[i].GetComponent<UpgradePad>(), "gate", shipyard);
+            Aquarium aquarium = BuildAquarium(player, playerPocket);
             GuideArrow arrow = BuildArrow(player.transform);
-            GameObject horizonLabel = BuildHorizonLabel();
             BuildLife(player.transform);
             BuildNight(systems, player.transform);
+            DiveZone dive = BuildDive(player, aquarium);
+            // Döngü gece ışıklarıyla birlikte kurulur.
+            Set(squidBay.Waters, "cycle", cycle);
             BuildSoundscape(sounds.gameObject, player.transform);
 
             var progression = systems.AddComponent<HarborProgression>();
+            var save = systems.AddComponent<HarborSave>();
+            Set(save, "harbor", harbor);
+            Set(save, "progression", progression);
+            Set(save, "journal", journal);
+            Set(save, "aquarium", aquarium);
+            Set(save, "cycle", cycle);
             Set(progression, "harbor", harbor);
             Set(progression, "hud", hud);
             Set(progression, "cameraRig", cameraRig);
@@ -182,11 +218,16 @@ namespace Tidebound.EditorTools
             Set(progression, "autoBoat", autoBoat);
             Set(progression, "expansion", expansion);
             Set(progression, "arrow", arrow);
+            Set(progression, "journal", journal);
             Set(progression, "basicGear", basicGear);
             Set(progression, "upgradedGear", upgradedGear);
 
             Set(progression, "smallBasket", smallBasket);
             Set(progression, "bigBasket", bigBasket);
+            Set(progression, "packBasket", packBasket);
+            Set(progression, "helperCrate", crabBay.HelperCrate);
+            Set(progression, "deckhandNetParts", squidBay.DeckhandNet);
+            Set(progression, "deckhandMotorParts", squidBay.DeckhandMotor);
             Set(progression, "cashier", cashier);
             Set(progression, "boatNetParts", boatNetParts);
             Set(progression, "boatEngineParts", boatEngineParts);
@@ -215,6 +256,18 @@ namespace Tidebound.EditorTools
             Set(progression, "crabHelper", crabBay.Helper);
             Set(progression, "crabCounterTarget", crabBay.CounterTarget);
             Set(progression, "crabMoneyTarget", crabBay.MoneyTarget);
+            Set(progression, "squidExpansion", squidPier);
+            Set(progression, "squidLife", squidBay.Reveal);
+            Set(progression, "squidBuyers", squidBay.Buyers);
+            Set(progression, "rowboat", squidBay.Boat);
+            Set(progression, "squidWaters", squidBay.Waters);
+            Set(progression, "holdParts", squidBay.HoldParts);
+            Set(progression, "oarParts", squidBay.OarParts);
+            Set(progression, "squidCashier", squidBay.Cashier);
+            Set(progression, "deckhand", squidBay.Deckhand);
+            Set(progression, "squidBoardTarget", squidBay.BoardTarget);
+            Set(progression, "squidMooringTarget", squidBay.MooringTarget);
+            Set(progression, "squidMoneyTarget", squidBay.MoneyTarget);
 
             Transform targets = Empty("Hedefler", world).transform;
             Vector3 spotAt = spot.transform.position;
@@ -224,10 +277,34 @@ namespace Tidebound.EditorTools
             Set(progression, "padTargets",
                 pads.Select((pad, i) => Marker(targets, "Hedef_Nokta" + i, pad.position + Vector3.up * 4.2f)).ToArray());
             Set(progression, "expansionView", Marker(targets, "Bakis_YeniIskele", new Vector3(-4.6f, 0.6f, -7.6f)));
-            Set(progression, "horizonView", Marker(targets, "Bakis_Ufuk", new Vector3(12.5f, 0.6f, 31.5f)));
-            Set(progression, "horizonLabel", horizonLabel);
+            Set(progression, "horizonView", Marker(targets, "Bakis_Ufuk", new Vector3(12.5f, 0.6f, 31.5f + HorizonShift)));
             Set(progression, "crabView", Marker(targets, "Bakis_YengecKoyu", new Vector3(-18.5f, 0.6f, 3.2f)));
+            Set(progression, "squidView", Marker(targets, "Bakis_KalamarSulari", new Vector3(-4.5f, 0.6f, 13f)));
+            Set(progression, "restaurantExpansion", terrace);
+            Set(progression, "restaurantLife", dining.Reveal);
+            Set(progression, "restaurant", dining.Kitchen);
+            Set(progression, "tables", dining.Tables);
+            Set(progression, "extraTables", dining.ExtraTables);
+            Set(progression, "chef", dining.Chef);
+            Set(progression, "waiter", dining.Waiter);
+            Set(progression, "restaurantCashier", dining.Cashier);
+            Set(progression, "terraceLights", dining.Lights);
+            Set(progression, "kitchenCounter", dining.Counter);
+            Set(progression, "kitchenTarget", dining.KitchenTarget);
+            Set(progression, "restaurantMoneyTarget", dining.MoneyTarget);
+            Set(progression, "restaurantView", Marker(targets, "Bakis_Restoran", new Vector3(-8.2f, 0.6f, -0.8f)));
 
+            Set(progression, "shipyard", shipyard);
+            Set(progression, "steamer", steamer);
+            Set(progression, "crane", crane);
+            Set(progression, "voyage", voyage);
+            Set(progression, "aquarium", aquarium);
+            Set(progression, "dive", dive);
+            Set(progression, "craneTarget", Marker(targets, "Hedef_Vinc", CraneSpot + Vector3.up * 2.7f));
+            Set(progression, "squidCounterTarget", Marker(targets, "Hedef_KalamarTezgahi", SquidDrop + Vector3.up * 2.7f));
+            Set(progression, "shipView", Marker(targets, "Bakis_Tersane", new Vector3(10f, 1f, -11.2f)));
+
+            BuildHorizonWalking();
             ConfigureWalkArea();
             Set(cameraRig, "target", player.transform);
             cameraRig.Snap();
@@ -246,7 +323,10 @@ namespace Tidebound.EditorTools
                     new WalkArea.Zone(-10.8f, -0.6f, -5.0f, 2.9f), // ada
                     new WalkArea.Zone(-6.5f, -0.8f, -4.0f, 3.0f), // ada - iskele geçişi
                     new WalkArea.Zone(-5.0f, -1.6f, 6.0f, 3.2f), // ana iskele
-                    new WalkArea.Zone(2.75f, -6.25f, 5.05f, -0.4f) // balık tutma iskelesi
+                    new WalkArea.Zone(2.75f, -6.25f, 5.05f, -0.4f), // balık tutma iskelesi
+                    // Ufuk adasına yalnız vapurla gidilir; alan her zaman açıktır.
+                    HorizonZones[0],
+                    HorizonZones[1]
                 },
                 new[]
                 {
@@ -258,6 +338,21 @@ namespace Tidebound.EditorTools
                 {
                     new WalkArea.Zone(-17.9f, 0.0f, -10.0f, 1.8f), // adadan batıya tahta yol
                     new WalkArea.Zone(-22.8f, -0.35f, -16.9f, 7.35f) // Yengeç Koyu güvertesi
+                },
+                new[]
+                {
+                    new WalkArea.Zone(-4.75f, 2.4f, -3.05f, 9.6f), // ana iskeleden kuzeye yol
+                    new WalkArea.Zone(-8.7f, 8.75f, -2.9f, 13.15f) // Squid Dock güvertesi
+                },
+                new[]
+                {
+                    new WalkArea.Zone(-12.35f, -4.8f, -5.0f, 0.2f) // restoran terası
+                },
+                new[]
+                {
+                    new WalkArea.Zone(4.35f, -4.6f, 6.9f, -3.1f), // balık iskelesinden tersaneye geçiş
+                    new WalkArea.Zone(5.35f, -10.3f, 6.9f, -3.1f), // güneye yol
+                    new WalkArea.Zone(5.35f, -10.3f, 13f, -8.3f) // tersane güvertesi
                 },
                 blockers.ToArray());
         }
@@ -279,6 +374,12 @@ namespace Tidebound.EditorTools
             CatchCrab(crab, p, Vector3.zero, 1.15f);
             crabMesh = HarborAssets.Save("CatchCrab", crab.ToMesh("CatchCrab"));
             crabMaterials = crab.Materials;
+
+            var squid = new MeshKit();
+            CatchSquid(squid, p, Vector3.zero, 1.1f);
+            squidMesh = HarborAssets.Save("CatchSquid", squid.ToMesh("CatchSquid"));
+            squidMaterials = squid.Materials;
+            BuildDishes();
 
             var drop = new MeshKit();
             drop.Ball(p.Foam, Vector3.zero, Vector3.one * 0.5f);
@@ -342,8 +443,10 @@ namespace Tidebound.EditorTools
             GameObject template = Instance("UcanBalik", go.transform, fishMesh, fishMaterials, Vector3.zero);
             GameObject bass = Instance("UcanLevrek", go.transform, fishMesh, bassMaterials, Vector3.zero);
             GameObject crab = Instance("UcanYengec", go.transform, crabMesh, crabMaterials, Vector3.zero);
+            GameObject squid = Instance("UcanKalamar", go.transform, squidMesh, squidMaterials, Vector3.zero);
             bass.SetActive(false);
             crab.SetActive(false);
+            squid.SetActive(false);
             template.SetActive(false);
 
             var coin = new MeshKit();
@@ -356,6 +459,7 @@ namespace Tidebound.EditorTools
             Set(component, "fishTemplate", template.transform);
             Set(component, "bassTemplate", bass.transform);
             Set(component, "crabTemplate", crab.transform);
+            Set(component, "squidTemplate", squid.transform);
             Set(component, "coinTemplate", coinTemplate.transform);
             return component;
         }
@@ -483,7 +587,7 @@ namespace Tidebound.EditorTools
         {
             Mesh grid = HarborAssets.OceanGrid(250f, 130, new Vector3(4f, 0f, 16f));
             Material water = HarborAssets.Ocean(new Vector4(HomeIsland.x, HomeIsland.y, 7.2f, 6.1f),
-                new Vector4(HorizonIsland.x, HorizonIsland.y, 7.4f, 6.2f));
+                new Vector4(HorizonCenter.x, HorizonCenter.y, HorizonRadius.x * 1.19f, HorizonRadius.y * 1.19f));
             Instance("Okyanus", world, grid, new[] { water }, Vector3.zero, false);
         }
 
@@ -531,50 +635,57 @@ namespace Tidebound.EditorTools
             Crate(props, p, new Vector3(-11.45f, 0.6f, 2.7f), 0.7f, 22f);
             Crate(props, p, new Vector3(-11.55f, 0.6f, 2.2f), 0.5f, -12f);
             Lantern(props, p, new Vector3(-5.35f, 0.6f, 3.5f), 1.6f);
-            // Ağ kurutma sırığı.
-            props.Beam(p.WoodDark, new Vector3(-11.4f, 0.55f, -0.9f), new Vector3(-11.4f, 1.85f, -0.9f), 0.12f);
-            props.Beam(p.WoodDark, new Vector3(-9.8f, 0.55f, -1.5f), new Vector3(-9.8f, 1.85f, -1.5f), 0.12f);
-            props.Beam(p.WoodDark, new Vector3(-11.45f, 1.8f, -0.88f), new Vector3(-9.75f, 1.8f, -1.52f), 0.09f);
-            NetGrid(props, p.Net, new Vector3(-11.35f, 1.76f, -0.92f), new Vector3(1.5f, 0f, -0.56f), new Vector3(0f, -0.9f, 0f), 7, 4, 0.15f);
             Part("AdaEsyalari", island, props, default, true, "HomeProps");
+
+            // Güney avlusu: restoran terası yapılırken kalkar.
+            oldYard = Empty("EskiAvlu", island).transform;
+            var nets = new MeshKit();
+            // Ağ kurutma sırığı.
+            nets.Beam(p.WoodDark, new Vector3(-11.4f, 0.55f, -0.9f), new Vector3(-11.4f, 1.85f, -0.9f), 0.12f);
+            nets.Beam(p.WoodDark, new Vector3(-9.8f, 0.55f, -1.5f), new Vector3(-9.8f, 1.85f, -1.5f), 0.12f);
+            nets.Beam(p.WoodDark, new Vector3(-11.45f, 1.8f, -0.88f), new Vector3(-9.75f, 1.8f, -1.52f), 0.09f);
+            NetGrid(nets, p.Net, new Vector3(-11.35f, 1.76f, -0.92f), new Vector3(1.5f, 0f, -0.56f), new Vector3(0f, -0.9f, 0f), 7, 4, 0.15f);
+            Part("AgSirigi", oldYard, nets, default, true, "NetFrame");
 
             var rowboat = new MeshKit();
             rowboat.Hull(p.Teal, p.PlankB, CustomerHull);
             Rim(rowboat, p.White, CustomerHull, 0.02f, 0.12f);
-            GameObject upturned = Part("TersKayik", island, rowboat, new Vector3(-7.35f, 1.0f, -1.75f), true, "Rowboat");
+            GameObject upturned = Part("TersKayik", oldYard, rowboat, new Vector3(-7.35f, 1.0f, -1.75f), true, "Rowboat");
             upturned.transform.localRotation = Quaternion.Euler(0f, 68f, 180f);
             upturned.transform.localScale = Vector3.one * 0.62f;
 
             Nature(island, "Tree_3_A", new Vector3(-12.9f, 0.6f, 3.7f), 20f, 0.85f);
             // Tahta yolun güneyinde ağaç yok: kameraya yakın olduğu için yürüyeni kapatıyordu.
-            Nature(island, "Grass_1_C", new Vector3(-13.1f, 0.58f, -0.8f), 140f, 0.75f);
-            Nature(island, "Tree_4_A", new Vector3(-6.2f, 0.6f, 6.35f), 0f, 0.6f);
+            Nature(oldYard, "Grass_1_C", new Vector3(-13.1f, 0.58f, -0.8f), 140f, 0.75f);
+            // Kuzeye giden yolun güneybatısında ağaç yok: yürüyeni kapatıyordu.
+            Nature(island, "Grass_1_A", new Vector3(-6.2f, 0.62f, 6.1f), 0f, 0.75f);
             Nature(island, "Tree_1_A", new Vector3(-11.6f, 0.6f, 6.0f), 250f, 0.58f);
             Nature(island, "Bush_4_B", new Vector3(-12.1f, 0.6f, 4.9f), 40f, 0.9f);
             Nature(island, "Bush_4_B", new Vector3(-7.3f, 0.6f, 6.3f), 190f, 0.8f);
             // Batıya, Yengeç Koyu'na giden tahta yol (z 0 – 1,8) açık kalır.
-            Nature(island, "Bush_1_A", new Vector3(-12.2f, 0.6f, -1.15f), 10f, 1.7f);
-            Nature(island, "Grass_1_C", new Vector3(-11.9f, 0.62f, -0.4f), 0f, 0.8f);
+            Nature(oldYard, "Bush_1_A", new Vector3(-12.2f, 0.6f, -1.15f), 10f, 1.7f);
+            Nature(oldYard, "Grass_1_C", new Vector3(-11.9f, 0.62f, -0.4f), 0f, 0.8f);
             Nature(island, "Grass_1_A", new Vector3(-7.4f, 0.62f, 3.4f), 60f, 0.8f);
             Nature(island, "Grass_1_C", new Vector3(-5.5f, 0.6f, 4.6f), 200f, 0.7f);
             Nature(island, "Grass_1_A", new Vector3(-10.6f, 0.62f, 3.0f), 120f, 0.75f);
-            Nature(island, "Rock_1_A", new Vector3(-5.1f, 0.6f, -1.55f), 15f, 0.9f);
+            Nature(oldYard, "Rock_1_A", new Vector3(-5.1f, 0.6f, -1.55f), 15f, 0.9f);
 
             string[] rocks = { "Rock_1_E", "Rock_3_F", "Rock_1_A", "Rock_3_A" };
             float[] angles = { 52f, 78f, 108f, 140f, 163f, 188f, 214f, 238f, 262f, 292f };
             for (int i = 0; i < angles.Length; i++)
             {
-                if (angles[i] == 188f) continue; // tahta yolun geçtiği yer
+                // Tahta yolların geçtiği yerler: batıda Yengeç Koyu, kuzeyde Squid Dock.
+                if (angles[i] == 188f || angles[i] == 52f || angles[i] == 78f) continue;
                 float a = angles[i] * Mathf.Deg2Rad;
                 var at = new Vector3(HomeIsland.x + Mathf.Cos(a) * 6.95f, -0.05f, HomeIsland.y + Mathf.Sin(a) * 5.9f);
-                Nature(island, rocks[i % rocks.Length], at, i * 67f, 1.05f + (i % 3) * 0.35f);
+                // Güney ve güneybatı kıyısındaki kayalar restoran terasıyla birlikte kalkar.
+                Nature(angles[i] > 200f ? oldYard : island, rocks[i % rocks.Length], at, i * 67f, 1.05f + (i % 3) * 0.35f);
             }
 
             Nature(island, "Rock_3_F", new Vector3(-19.5f, -0.1f, -6.5f), 30f, 2.1f);
             Nature(island, "Rock_1_E", new Vector3(-18.4f, -0.2f, -7.6f), 200f, 1.1f);
             Nature(island, "Rock_3_F", new Vector3(-19f, -0.1f, 15f), 120f, 1.8f);
             Nature(island, "Rock_1_E", new Vector3(19f, -0.25f, -15.5f), 80f, 1.3f);
-            Nature(island, "Rock_3_A", new Vector3(25f, 0f, 17f), 310f, 2f);
         }
 
         private void BuildPier()
@@ -620,12 +731,13 @@ namespace Tidebound.EditorTools
                 new Vector3(5.9f, DeckY + 0.3f - Mathf.Sin(t * Mathf.PI) * 0.18f, Mathf.Lerp(-0.55f, 1.15f, t));
             for (int i = 0; i < 8; i++) kit.Beam(p.Rope, RopePoint(i / 8f), RopePoint((i + 1) / 8f), 0.05f);
 
-            Lantern(kit, p, new Vector3(-4.25f, DeckY, 3.05f), 1.7f);
+            // Soldaki fener uzun: kuzeye, Squid Dock'a giden yol ampullerin altından geçer.
+            Lantern(kit, p, new Vector3(-5f, DeckY, 3.05f), 2.1f);
             Lantern(kit, p, new Vector3(5.8f, DeckY, 3.02f), 1.7f);
-            Block(-4.25f, 3.05f, 0.12f);
+            Block(-5f, 3.05f, 0.12f);
             Block(5.8f, 3.02f, 0.12f);
-            Barrel(kit, p, new Vector3(-3.35f, DeckY, 2.85f), 0.85f);
-            Block(-3.35f, 2.85f, 0.32f);
+            Barrel(kit, p, new Vector3(-2.45f, DeckY, 2.85f), 0.85f);
+            Block(-2.45f, 2.85f, 0.32f);
             Part("IskeleGovdesi", pier, kit, default, true, "MainPier");
 
             // Balık tutma iskelesi: ana iskeleden öne uzanır, tezgâhla arasında yürüme mesafesi vardır.
@@ -655,19 +767,22 @@ namespace Tidebound.EditorTools
         {
             Transform horizon = Empty("UfukAdasi", world).transform;
             var kit = new MeshKit();
-            kit.Island(p.Sand, new[] { p.RockLight, p.RockDark }, HorizonIsland, new Vector2(6.2f, 5.2f),
+            kit.Island(p.Sand, new[] { p.RockLight, p.RockDark }, HorizonCenter, HorizonRadius,
                 new[] { 1.1f, 0.15f, -1.3f }, new[] { 1f, 1.12f, 1.28f }, 16, 0.12f, 21);
-            kit.Island(p.Grass, new[] { p.Grass }, HorizonIsland + new Vector2(-0.5f, 0.6f), new Vector2(4.4f, 3.5f),
+            kit.Island(p.Grass, new[] { p.Grass }, HorizonCenter + new Vector2(0f, 0.8f), new Vector2(17.8f, 11.6f),
                 new[] { 1.15f, 1.0f }, new[] { 1f, 1.08f }, 13, 0.14f, 5);
 
             // Deniz feneri.
-            var foot = new Vector3(HorizonIsland.x + 2.4f, 1.1f, HorizonIsland.y + 0.4f);
-            kit.Frustum(p.White, foot, 0.95f, 0.62f, 3.9f, 10, Quaternion.identity);
-            kit.Frustum(p.Red, foot + Vector3.up * 0.9f, 0.9f, 0.84f, 0.75f, 10, Quaternion.identity);
-            kit.Frustum(p.Red, foot + Vector3.up * 2.5f, 0.77f, 0.71f, 0.75f, 10, Quaternion.identity);
-            kit.Cylinder(p.Navy, foot + Vector3.up * 3.9f, 0.88f, 0.18f, 10);
-            kit.Cylinder(p.Glow, foot + Vector3.up * 4.08f, 0.45f, 0.65f, 8);
-            kit.Frustum(p.Coral, foot + Vector3.up * 4.73f, 0.7f, 0.03f, 0.65f, 10, Quaternion.identity);
+            // Akvaryumun yanında küçük kalmasın diye fener büyütüldü (LighthouseScale).
+            float k = LighthouseScale;
+            var foot = new Vector3(HorizonLighthouse.x, 1.1f, HorizonLighthouse.y);
+            kit.Frustum(p.White, foot, 0.95f * k, 0.62f * k, 3.9f * k, 12, Quaternion.identity);
+            kit.Frustum(p.Red, foot + Vector3.up * 0.9f * k, 0.9f * k, 0.84f * k, 0.75f * k, 12, Quaternion.identity);
+            kit.Frustum(p.Red, foot + Vector3.up * 2.5f * k, 0.77f * k, 0.71f * k, 0.75f * k, 12, Quaternion.identity);
+            kit.Cylinder(p.Navy, foot + Vector3.up * 3.9f * k, 0.88f * k, 0.18f * k, 12);
+            // Fener şimdilik sönük: lamba camı koyu kalır (yakmak için HorizonLighthouseLit = true yapılır).
+            kit.Cylinder(HorizonLighthouseLit ? p.Glow : p.Navy, foot + Vector3.up * 4.08f * k, 0.45f * k, 0.65f * k, 10);
+            kit.Frustum(p.Coral, foot + Vector3.up * 4.73f * k, 0.7f * k, 0.03f * k, 0.65f * k, 12, Quaternion.identity);
 
             // Küçük tahta rıhtım.
             for (int i = 0; i < 7; i++)
@@ -677,25 +792,10 @@ namespace Tidebound.EditorTools
                 kit.Cylinder(p.WoodDark, new Vector3(HorizonIsland.x - 2.4f + s * 0.9f, -1f, HorizonIsland.y - 7.8f), 0.14f, 1.9f, 8, p.PlankC);
             Part("UfukAdasiZemini", horizon, kit, default, true, "HorizonIsland");
 
-            Nature(horizon, "Tree_1_A", new Vector3(11.2f, 1.12f, 38.6f), 30f, 0.9f);
-            Nature(horizon, "Tree_3_A", new Vector3(13.4f, 1.12f, 39.6f), 160f, 0.95f);
-            Nature(horizon, "Tree_4_A", new Vector3(11.8f, 1.12f, 35.8f), 0f, 0.65f);
-            Nature(horizon, "Bush_4_B", new Vector3(15.2f, 1.12f, 34.6f), 0f, 1.2f);
-            Nature(horizon, "Rock_3_F", new Vector3(20.8f, 0f, 35f), 30f, 2.2f);
-            Nature(horizon, "Rock_1_E", new Vector3(8.2f, -0.1f, 40f), 130f, 1.7f);
+            Nature(horizon, "Rock_3_F", new Vector3(27.5f, 0f, 29.5f + HorizonShift), 30f, 2.2f);
+            Nature(horizon, "Rock_1_E", new Vector3(1.5f, -0.1f, 30f + HorizonShift), 130f, 1.7f);
 
             FishingGround("UfukAvAlani", new Vector3(6.8f, 0f, 29f), 2.6f, 3, 0.08f);
-        }
-
-        private GameObject BuildHorizonLabel()
-        {
-            RectTransform label = ui.WorldPanel("UfukEtiketi", world, new Vector3(9.6f, 6.6f, 35.5f), new Vector2(620f, 180f), 1.1f, camera);
-            ui.Image("Zemin", label, new Vector2(0.5f, 0.5f), Vector2.zero, label.sizeDelta, ui.Panel, HarborUi.Ink);
-            ui.Text("Baslik", label, new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(580f, 80f), "New Fishing Ground",
-                56f, HarborHud.GoldColor);
-            ui.Text("Alt", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), new Vector2(580f, 60f), "Coming Soon", 42f, Color.white);
-            label.gameObject.SetActive(false);
-            return label.gameObject;
         }
 
         /// <summary>Şamandıralar ve zıplayan balıklarla işaretlenmiş av alanı.</summary>

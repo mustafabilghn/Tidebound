@@ -11,6 +11,7 @@ namespace Tidebound.EditorTools
         private readonly List<List<int>> triangles = new List<List<int>>();
 
         public Material[] Materials => materials.ToArray();
+        public int VertexCount => vertices.Count;
 
         /// <summary>Üçgeni, görünen yüzü <paramref name="inside"/> noktasından uzağa bakacak şekilde ekler.</summary>
         public void Triangle(Material material, Vector3 inside, Vector3 a, Vector3 b, Vector3 c)
@@ -32,6 +33,22 @@ namespace Tidebound.EditorTools
         {
             Add(material, a, b, c);
             Add(material, a, c, b);
+        }
+
+        /// <summary>İki yüzü de görünen dörtgen: ön yüz <paramref name="inside"/> noktasından uzağa bakar, arkası ayrı boyanır.</summary>
+        public void Panel(Material front, Material back, Vector3 inside, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            Half(a, b, c);
+            Half(a, c, d);
+
+            void Half(Vector3 x, Vector3 y, Vector3 z)
+            {
+                Vector3 normal = Vector3.Cross(y - x, z - x);
+                if (normal.sqrMagnitude < 1e-12f) return;
+                if (Vector3.Dot(normal, (x + y + z) / 3f - inside) < 0f) (y, z) = (z, y);
+                Add(front, x, y, z);
+                Add(back, x, z, y);
+            }
         }
 
         public void Box(Material material, Vector3 center, Vector3 size) => Box(material, center, size, Quaternion.identity);

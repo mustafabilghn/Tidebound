@@ -44,7 +44,6 @@ namespace Tidebound.EditorTools
         public readonly Material ArrowShade = HarborAssets.Unlit("GuideArrowShade", new Color(0.92f, 0.60f, 0.05f));
         public readonly Material PadIdle = HarborAssets.Lit("PadIdle", new Color(0.30f, 0.44f, 0.60f));
         public readonly Material PadReady = HarborAssets.Lit("PadReady", new Color(1f, 0.76f, 0.18f), 0.1f, new Color(0.45f, 0.3f, 0.02f));
-        public readonly Material CashierSkin = HarborAssets.Worker("WorkerCashier", new Color(1f, 0.66f, 0.62f));
         public readonly Material Levrek = HarborAssets.Lit("FishLevrek", new Color(0.42f, 0.68f, 0.42f), 0.4f);
         public readonly Material Nature = HarborAssets.Forest();
     }

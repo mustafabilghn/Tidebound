@@ -79,6 +79,9 @@ namespace Tidebound
 
         private float Total => daySeconds + duskSeconds + nightSeconds + dawnSeconds;
 
+        /// <summary>Döngünün şu anki yeri (0..1).</summary>
+        public float Fraction => time / Total;
+
         /// <summary>Döngünün verilen anını (0..1) hemen uygular.</summary>
         public void Show(float fraction)
         {
@@ -92,7 +95,7 @@ namespace Tidebound
         {
             time = Mathf.Repeat(time + Time.deltaTime, Total);
             Apply();
-            beam.Rotate(0f, 26f * Time.deltaTime, 0f, Space.World);
+            if (beam != null) beam.Rotate(0f, 26f * Time.deltaTime, 0f, Space.World);
         }
 
         private void OnDisable()

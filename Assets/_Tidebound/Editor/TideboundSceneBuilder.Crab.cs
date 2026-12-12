@@ -47,6 +47,7 @@ namespace Tidebound.EditorTools
             public GameObject[] Bait;
             public GameObject Cashier;
             public GameObject Helper;
+            public GameObject[] HelperCrate;
             public Transform CounterTarget;
             public Transform MoneyTarget;
         }
@@ -57,8 +58,7 @@ namespace Tidebound.EditorTools
                 "CrabCounter");
             GameObject drop = BuildDropZone("YengecTezgahaBirak", FishKind.Crab, CrabDrop, player, basket, counter);
 
-            Material cashierSkin = HarborAssets.Worker("WorkerCrabCashier", new Color(1f, 0.82f, 0.68f));
-            GameObject cashier = BuildCashier("YengecKasiyeri", CrabCashierPosition, 205f, cashierSkin, p.Orange,
+            GameObject cashier = BuildCashier("YengecKasiyeri", CrabCashierPosition, 205f, Townsfolk.CrabCashier,
                 out Transform cashierPocket);
             MoneyPile money = BuildMoney("YengecPara", FishKind.Crab, CrabMoney, player, playerPocket, cashierPocket);
             CustomerBoatDirector buyers = BuildCustomerBoat("YengecAlicisi", FishKind.Crab, systems, counter, money, new[]
@@ -85,7 +85,7 @@ namespace Tidebound.EditorTools
                 bait.Add(Part("TuzakYemi" + bait.Count, world, bucket, at, true, "TrapBait"));
             }
 
-            GameObject helper = BuildHelper(traps, counter);
+            GameObject helper = BuildHelper(traps, counter, out GameObject bigCrate);
 
             Transform targets = Empty("YengecHedefleri", world).transform;
             var trapTargets = new Transform[traps.Length];
@@ -105,6 +105,7 @@ namespace Tidebound.EditorTools
                 Bait = bait.ToArray(),
                 Cashier = cashier,
                 Helper = helper,
+                HelperCrate = new[] { bigCrate },
                 CounterTarget = Marker(targets, "Hedef_Tezgah", CrabDrop + Vector3.up * 2.7f),
                 MoneyTarget = Marker(targets, "Hedef_Para", CrabMoney + Vector3.up * 2.2f)
             };
@@ -195,14 +196,12 @@ namespace Tidebound.EditorTools
             return trap;
         }
 
-        private GameObject BuildHelper(CrabTrap[] traps, FishStack counter)
+        private GameObject BuildHelper(CrabTrap[] traps, FishStack counter, out GameObject bigCrate)
         {
             var root = Empty("YengecYardimcisi", world, HelperRest);
             var pivot = Empty("Model", root.transform);
             pivot.transform.localRotation = Quaternion.Euler(0f, 220f, 0f);
-            Material skin = HarborAssets.Worker("WorkerCrabHelper", new Color(0.74f, 0.9f, 1f));
-            GameObject character = Character(pivot.transform, skin, out Animator animator);
-            Hat(character.transform, HelperRest, p.Yellow, p.Navy, "HatHelper");
+            Character(pivot.transform, Townsfolk.CrabHelper, out Animator animator);
 
             Transform hands = Empty("Kucak", pivot.transform, new Vector3(0f, 0.78f, 0.5f)).transform;
             var tray = new MeshKit();
@@ -211,17 +210,37 @@ namespace Tidebound.EditorTools
             tray.Box(p.WoodDark, new Vector3(0f, -0.04f, -0.2f), new Vector3(0.62f, 0.12f, 0.04f));
             Part("Tepsi", hands, tray, default, true, "HelperTray");
 
-            var carried = new GameObject[Mathf.Max(harbor.Config.trapCatch, harbor.Config.bigTrapCatch)];
+            // Bigger Crate: tepsinin çevresine yüksek kasa duvarları ve kırmızı köşe direkleri.
+            var walls = new MeshKit();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int row = 0; row < 2; row++)
+                {
+                    float y = 0.02f + row * 0.17f;
+                    walls.Box(p.PlankA, new Vector3(0f, y, side * 0.22f), new Vector3(0.7f, 0.11f, 0.04f));
+                    walls.Box(p.PlankA, new Vector3(side * 0.34f, y, 0f), new Vector3(0.04f, 0.11f, 0.44f));
+                }
+
+                for (int end = -1; end <= 1; end += 2)
+                    walls.Box(p.Red, new Vector3(side * 0.35f, 0.11f, end * 0.23f), new Vector3(0.08f, 0.4f, 0.08f));
+            }
+
+            bigCrate = Part("BuyukKasa", hands, walls, default, true, "HelperCrate");
+            bigCrate.SetActive(false);
+
+            int most = Mathf.RoundToInt(Mathf.Max(harbor.Config.trapCatch, harbor.Config.bigTrapCatch) *
+                harbor.Config.helperCrateYield) * 2;
+            var carried = new GameObject[most];
             for (int i = 0; i < carried.Length; i++)
             {
-                var at = new Vector3((i % 2 == 0 ? -0.14f : 0.14f), 0.02f + i / 2 * 0.13f, (i % 4 < 2 ? 0.02f : -0.03f));
+                var at = new Vector3((i % 2 == 0 ? -0.14f : 0.14f), 0.02f + i / 4 * 0.13f + i % 4 / 2 * 0.05f,
+                    (i % 4 < 2 ? 0.07f : -0.08f));
                 carried[i] = Instance("TasinanYengec" + i, hands, crabMesh, crabMaterials, at);
                 carried[i].transform.localRotation = Quaternion.Euler(0f, 160f + i * 41f, 0f);
                 carried[i].transform.localScale = Vector3.one * 0.8f;
                 carried[i].SetActive(false);
             }
 
-            NameTag(root.transform, "Helper", 2.55f);
 
             var helper = root.AddComponent<CrabHelper>();
             Set(helper, "harbor", harbor);
@@ -254,10 +273,6 @@ namespace Tidebound.EditorTools
             for (int i = 0; i < stubs.Length; i++)
                 old.Cylinder(p.WoodOld, new Vector3(stubs[i].x, -1.3f, stubs[i].y), 0.17f, 1.6f + (i * 7 % 4) * 0.12f, 7, p.PlankB);
             Part("YengecEskiKaziklar", teaser.transform, old, default, true, "CrabOld");
-            RectTransform hint = ui.WorldPanel("Tabela", teaser.transform, new Vector3(-19.6f, 1.35f, 3.4f), new Vector2(300f, 68f), 0.82f, camera);
-            ui.Image("Zemin", hint, new Vector2(0.5f, 0.5f), Vector2.zero, hint.sizeDelta, ui.Panel, new Color(0.06f, 0.13f, 0.22f, 0.6f));
-            ui.Text("Metin", hint, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280f, 56f), "Crab Cove", 32f,
-                new Color(0.9f, 0.96f, 1f));
 
             var frame = new MeshKit();
             Vector2[] posts =
@@ -339,17 +354,10 @@ namespace Tidebound.EditorTools
             GameObject decorations = Part("YengecSusler", root.transform, extras, default, true, "CrabDecor");
             CrabLights(decorations.transform);
 
-            RectTransform sign = ui.WorldPanel("YengecYapimTabelasi", root.transform, new Vector3(-19.4f, 2.1f, 3.4f), new Vector2(420f, 68f), 0.82f, camera);
-            ui.Image("Zemin", sign, new Vector2(0.5f, 0.5f), Vector2.zero, sign.sizeDelta, ui.Panel, HarborUi.Ink);
-            TextMeshProUGUI signText = ui.Text("Metin", sign, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(400f, 56f),
-                "Building Crab Cove", 32f, HarborHud.GoldColor);
-            HarborUi.Fit(signText, 22f);
-
             // Editörde başlangıç görünümü; Play modunda PierExpansion yönetir.
             frameRoot.gameObject.SetActive(false);
             foreach (Transform plank in planks) plank.gameObject.SetActive(false);
             decorations.SetActive(false);
-            sign.gameObject.SetActive(false);
 
             var component = root.AddComponent<PierExpansion>();
             Set(component, "effects", effects);
@@ -358,9 +366,6 @@ namespace Tidebound.EditorTools
             Set(component, "frame", frameRoot);
             Set(component, "planks", planks);
             Set(component, "decorations", decorations);
-            Set(component, "sign", sign.gameObject);
-            Set(component, "signText", signText);
-            Set(component, "buildingText", "Building Crab Cove");
             return component;
         }
     }

@@ -284,6 +284,25 @@ namespace Tidebound
 
         private static float Noise(System.Random random) => (float)(random.NextDouble() * 2.0 - 1.0);
 
+        /// <summary>Tersanede tahta veya plaka çakılınca duyulan kısa tak.</summary>
+        public static AudioClip Knock()
+        {
+            var random = new System.Random(811);
+            var data = new float[(int)(0.11f * Rate)];
+            float low = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = i / (float)Rate;
+                low += (Noise(random) - low) * 0.5f;
+                data[i] = Mathf.Sin(Tau * 235f * t) * Mathf.Exp(-t / 0.022f)
+                          + Mathf.Sin(Tau * 610f * t) * Mathf.Exp(-t / 0.011f) * 0.5f
+                          + low * Mathf.Exp(-t / 0.004f) * 0.8f;
+                data[i] *= Mathf.Clamp01((data.Length - i) / (Rate * 0.01f));
+            }
+
+            return Make("Knock", data, 0.6f);
+        }
+
         private static AudioClip Make(string name, float[] data, float peak)
         {
             float highest = 0.0001f;

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using static Tidebound.EditorTools.HarborModels;
@@ -61,11 +62,10 @@ namespace Tidebound.EditorTools
             Perch(life, player, new Vector3(-3.9f, 0.87f, 3.32f), 20f);
             Perch(life, player, roof, 200f);
 
-            Sailboat(life, 0, p.Coral, new Vector3(-17f, 0f, 18f), new Vector2(5f, 4f), 6f, 40f);
-            Sailboat(life, 1, p.Yellow, new Vector3(25f, 0f, 16f), new Vector2(5f, 7f), -5f, 190f);
+            Sailboat(life, 0, p.Coral, new Vector3(-27f, 0f, 29f), new Vector2(5f, 4f), 6f, 40f);
             Sailboat(life, 2, p.Teal, new Vector3(13f, 0f, -29f), new Vector2(7f, 2.5f), 4.5f, 300f);
 
-            Crab(life, player, new Vector3(-10.2f, 0.62f, -1.7f), 1f);
+            Crab(oldYard, player, new Vector3(-10.2f, 0.62f, -1.7f), 1f);
             Crab(life, player, new Vector3(-6.1f, 0.62f, 0.3f), 0.6f);
 
             Butterfly(life, player, 0, p.Orange, new Vector3(-11f, 0.95f, 2.9f));
@@ -206,6 +206,9 @@ namespace Tidebound.EditorTools
             Set(sounds, "view", camera);
             Set(sounds, "catchClip", HarborAssets.Load<AudioClip>("Assets/ThirdParty/Pixabay/water-splash-46402.mp3"));
             Set(sounds, "splashClip", HarborAssets.Load<AudioClip>(HarborAssets.Root + "/Audio/FishSplash.wav"));
+            Set(sounds, "plateClip", HarborAssets.Load<AudioClip>("Assets/ThirdParty/Pixabay/plate-on-table.wav"));
+            Set(sounds, "pageClip", HarborAssets.Load<AudioClip>("Assets/ThirdParty/Pixabay/turnpage-99756.mp3"));
+            Set(sounds, "digClips", new[] { 1, 2, 3, 4, 5, 6, 7 }.Select(n => HarborAssets.Load<AudioClip>($"Assets/ThirdParty/Pixabay/dig-{n}.wav")).ToArray());
 
             var ambience = owner.AddComponent<HarborAmbience>();
             Set(ambience, "sounds", sounds);

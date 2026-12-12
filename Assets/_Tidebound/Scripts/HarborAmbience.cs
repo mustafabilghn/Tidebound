@@ -20,9 +20,12 @@ namespace Tidebound
         [Tooltip("Hareket ederken motor sesi duyulan tekneler.")]
         [SerializeField] private BoatMotion[] boats = new BoatMotion[0];
         [Tooltip("Adada, bu x değerinin batısında ve z değerinin kuzeyinde zemin kumdur.")]
-        [SerializeField] private Vector2 sandCorner = new Vector2(-5.15f, -4.5f);
+        [SerializeField] private Vector2 sandCorner = new Vector2(-5.15f, -0.4f);
         [Tooltip("Bunun batısında Yengeç Koyu'na giden tahta yol başlar.")]
         [SerializeField] private float sandWest = -10.5f;
+        [Tooltip("Bunun kuzeyinde Squid Dock'un tahtaları vardır.")]
+        [SerializeField] private float sandNorth = 8f;
+        private HarborPlayer walker;
 
         private AudioSource waves;
         private AudioSource crickets;
@@ -55,6 +58,7 @@ namespace Tidebound
             engines = new AudioSource[boats.Length];
             for (int i = 0; i < boats.Length; i++) engines[i] = Loop(engine, 0f);
             lastPosition = player.position;
+            walker = player.GetComponent<HarborPlayer>();
         }
 
         private AudioSource Loop(AudioClip clip, float level)
@@ -71,10 +75,10 @@ namespace Tidebound
         private void Update()
         {
             float deltaTime = Time.deltaTime;
-            float level = sounds.Volume * sounds.Ambient;
+            float level = sounds.Volume * sounds.Ambient * sounds.Surface;
             waves.volume = SoundMix.Waves * level;
             float night = cycle.Night;
-            crickets.volume = SoundMix.Crickets * night * level;
+            crickets.volume = SoundMix.Crickets * night * level * sounds.Home;
 
             if (Due(ref gullIn, deltaTime, SoundMix.GullEvery) && gulls.Length > 0 && night < 0.5f)
                 sounds.PlayAt(Pick(gullClips), Pick(gulls).position, SoundMix.Gull, Random.Range(0.88f, 1.14f),
@@ -97,7 +101,7 @@ namespace Tidebound
                 bool running = boat.gameObject.activeInHierarchy && boat.Sailing;
                 Vector3 at = boat.transform.position;
                 float goal = running
-                    ? SoundMix.Engine * Mathf.Max(SoundMix.EngineFloor, sounds.Nearness(at)) * boat.transform.localScale.x * level
+                    ? SoundMix.Engine * Mathf.Max(SoundMix.EngineFloor, sounds.Nearness(at)) * boat.transform.localScale.x * level * sounds.Home
                     : 0f;
                 engines[i].volume = Mathf.MoveTowards(engines[i].volume, goal, deltaTime * 0.35f);
                 engines[i].pitch = Mathf.MoveTowards(engines[i].pitch, running ? 1.05f + i * 0.08f : 0.75f, deltaTime * 0.5f);
@@ -112,7 +116,8 @@ namespace Tidebound
             Vector3 position = player.position;
             float moved = Vector3.Distance(position, lastPosition);
             lastPosition = position;
-            if (moved < 0.001f)
+            // Kayıkta adım sesi olmaz.
+            if (moved < 0.001f || walker != null && walker.Aboard)
             {
                 walked = SoundMix.Stride * 0.7f; // Yürümeye başlar başlamaz ilk adım duyulsun.
                 return;
@@ -121,7 +126,8 @@ namespace Tidebound
             walked += moved;
             if (walked < SoundMix.Stride) return;
             walked = 0f;
-            bool sand = position.x < sandCorner.x && position.x > sandWest && position.z > sandCorner.y;
+            bool sand = position.x < sandCorner.x && position.x > sandWest && position.z > sandCorner.y &&
+                        position.z < sandNorth;
             sounds.PlayAt(Pick(sand ? sandSteps : woodSteps), position, sand ? SoundMix.SandStep : SoundMix.WoodStep,
                 Random.Range(0.9f, 1.12f));
         }

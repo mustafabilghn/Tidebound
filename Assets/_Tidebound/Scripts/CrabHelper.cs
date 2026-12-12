@@ -4,7 +4,8 @@ namespace Tidebound
 {
     /// <summary>
     /// Yengeç yardımcısı: dolan tuzağa yürür, yengeçleri alır, tuzağı yeniden bırakır ve yengeçleri tezgâha dizer.
-    /// Boş kalan tuzakları da suya atar. Yengeçler oyuncunun sepetinden geçmez.
+    /// Boş kalan tuzakları da suya atar. Yengeçler oyuncunun sepetinden geçmez. Bigger Crate ile her tuzaktan daha
+    /// çok yengeç getirir ve tezgâha dönmeden hazır ikinci tuzağa da uğrar.
     /// </summary>
     public sealed class CrabHelper : MonoBehaviour
     {
@@ -17,6 +18,9 @@ namespace Tidebound
         }
 
         private static readonly int SpeedId = Animator.StringToHash("Speed");
+
+        /// <summary>Yürüme animasyonunun adımının uyduğu hız.</summary>
+        private const float StrideSpeed = 3.4f;
 
         [SerializeField] private Harbor harbor;
         [SerializeField] private CrabTrap[] traps = new CrabTrap[0];
@@ -37,6 +41,7 @@ namespace Tidebound
         private Vector3 destination;
         private float timer;
         private int load;
+        private int hauls;
         private int delivered;
 
         private void OnEnable()
@@ -45,6 +50,7 @@ namespace Tidebound
             target = null;
             timer = 0f;
             load = 0;
+            hauls = 0;
             ShowLoad();
         }
 
@@ -76,12 +82,16 @@ namespace Tidebound
             }
 
             animator.SetFloat(SpeedId, speed, 0.08f, deltaTime);
+            // Yavaş yürürken adımlar da yavaşlar; ayaklar kaymasın.
+            animator.speed = speed > 0f ? Mathf.Max(0.6f, harbor.HelperSpeed / StrideSpeed) : 1f;
         }
 
         private void Decide()
         {
-            target = null;
-            if (load > 0) destination = dropPoint.position;
+            // Kasada yer varsa tezgâha dönmeden hazır bir tuzağa daha uğranır.
+            target = load > 0 && hauls < harbor.HelperHauls ? Nearest(true) : null;
+            if (target != null) destination = target.transform.position;
+            else if (load > 0) destination = dropPoint.position;
             else
             {
                 target = Nearest(true) ?? Nearest(false);
@@ -119,7 +129,7 @@ namespace Tidebound
 
             Vector3 offset = destination - transform.position;
             offset.y = 0f;
-            float step = harbor.Config.helperSpeed * deltaTime;
+            float step = harbor.HelperSpeed * deltaTime;
             if (offset.magnitude > step)
             {
                 transform.position += offset.normalized * step;
@@ -130,7 +140,7 @@ namespace Tidebound
             transform.position = new Vector3(destination.x, transform.position.y, destination.z);
             if (target != null)
             {
-                timer = harbor.Config.helperWorkSeconds;
+                timer = harbor.HelperWorkSeconds;
                 state = State.Working;
             }
             else if (load > 0)
@@ -153,7 +163,8 @@ namespace Tidebound
         {
             if (target.IsReady)
             {
-                load = target.Take(int.MaxValue);
+                load += harbor.HelperHaul(target.Take(int.MaxValue));
+                hauls++;
                 ShowLoad();
                 sounds.PlaySplash(target.transform.position);
             }
@@ -170,7 +181,7 @@ namespace Tidebound
             {
                 load--;
                 delivered++;
-                harbor.AddToCounter(FishKind.Crab, 1);
+                harbor.AddToCounter(FishKind.Crab, 1, hands.position);
                 counter.Receive(FishKind.Crab, hands.position, 0.3f, 1f);
                 sounds.PlayTransfer(delivered);
                 ShowLoad();
@@ -178,6 +189,7 @@ namespace Tidebound
                 return;
             }
 
+            hauls = 0;
             timer = 0.2f;
             state = State.Deciding;
         }

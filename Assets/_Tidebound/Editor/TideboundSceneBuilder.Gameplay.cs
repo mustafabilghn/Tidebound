@@ -35,16 +35,14 @@ namespace Tidebound.EditorTools
 
         // ---------------------------------------------------------------- Karakterler
 
-        /// <summary>skin boşsa görünümü çağıran taraf verir (oyuncu: <see cref="FishermanLook"/>).</summary>
-        private GameObject Character(Transform parent, Material skin, out Animator animator)
+        /// <summary>look boşsa görünümü çağıran taraf verir (oyuncu: <see cref="FishermanLook"/>).</summary>
+        private GameObject Character(Transform parent, NpcLook look, out Animator animator, float scale = 0.85f)
         {
             var prefab = HarborAssets.Load<GameObject>(CharacterModel);
             var character = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             character.transform.SetParent(parent, false);
-            character.transform.localScale = Vector3.one * 0.85f;
-            if (skin != null)
-                foreach (Renderer renderer in character.GetComponentsInChildren<Renderer>())
-                    renderer.sharedMaterials = renderer.sharedMaterials.Select(_ => skin).ToArray();
+            character.transform.localScale = Vector3.one * scale;
+            if (look != null) TownsfolkLook.Apply(character, look, scale);
 
             animator = character.GetComponent<Animator>();
             if (animator == null) animator = character.AddComponent<Animator>();
@@ -59,28 +57,6 @@ namespace Tidebound.EditorTools
             Transform bone = character.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
             if (bone == null) throw new System.InvalidOperationException("Kemik bulunamadı: " + name);
             return bone;
-        }
-
-        /// <summary>Başa oturan basit şapka.</summary>
-        private void Hat(Transform character, Vector3 feet, Material material, Material band, string meshName)
-        {
-            var kit = new MeshKit();
-            kit.Cylinder(material, Vector3.zero, 0.46f, 0.05f, 12);
-            kit.Frustum(band, new Vector3(0f, 0.05f, 0f), 0.31f, 0.3f, 0.09f, 12, Quaternion.identity);
-            kit.Frustum(material, new Vector3(0f, 0.14f, 0f), 0.3f, 0.17f, 0.17f, 12, Quaternion.identity);
-            GameObject hat = Part("Sapka", character.parent, kit, default, true, meshName);
-            hat.transform.position = feet + Vector3.up * 1.72f;
-            hat.transform.SetParent(Bone(character, "head"), true);
-        }
-
-        private void NameTag(Transform owner, string text, float height)
-        {
-            RectTransform panel = ui.WorldPanel("Ad", owner, owner.position + Vector3.up * height, new Vector2(170f, 50f), 0.75f, camera);
-            ui.Image("Zemin", panel, new Vector2(0.5f, 0.5f), Vector2.zero, panel.sizeDelta, ui.Panel, new Color(0.06f, 0.13f, 0.22f, 0.7f));
-            ui.Text("Metin", panel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(160f, 44f), text, 30f, Color.white);
-            Billboard billboard = panel.GetComponent<Billboard>();
-            Set(billboard, "anchor", owner);
-            Set(billboard, "height", height);
         }
 
         // ---------------------------------------------------------------- Oyuncu, olta ve sepet
@@ -128,7 +104,34 @@ namespace Tidebound.EditorTools
             return slots;
         }
 
-        private FishStack BuildBasket(HarborPlayer player, out GameObject small, out GameObject big)
+        /// <summary>
+        /// Sırt küfesi: daha geniş örgü gövde, iki sırtlık direği, dibinde rulo örtü, pirinç çember, yan keseler.
+        /// </summary>
+        private void PackBasketMesh(MeshKit kit, float s)
+        {
+            kit.Frustum(p.PlankC, Vector3.zero, 0.3f * s, 0.4f * s, 0.64f * s, 10, Quaternion.identity, p.WoodDark);
+            kit.Cylinder(p.Gold, new Vector3(0f, 0.6f, 0f) * s, 0.43f * s, 0.07f * s, 10, p.WoodDark);
+            kit.Cylinder(p.Teal, new Vector3(0f, 0.28f, 0f) * s, 0.37f * s, 0.13f * s, 10);
+            kit.Cylinder(p.WoodDark, new Vector3(0f, -0.03f, 0f) * s, 0.32f * s, 0.09f * s, 10);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // Balık yığınını iki yandan tutan sırtlık direği ve pirinç başlığı; dış yanda kapaklı kese.
+                kit.Beam(p.WoodDark, new Vector3(side * 0.37f, -0.08f, 0.05f) * s, new Vector3(side * 0.47f, 1.2f, 0.05f) * s,
+                    0.085f * s);
+                kit.Ball(p.Gold, new Vector3(side * 0.474f, 1.25f, 0.05f) * s, Vector3.one * (0.085f * s));
+                kit.Box(p.Red, new Vector3(side * 0.455f, 0.98f, 0.05f) * s, new Vector3(0.12f, 0.09f, 0.13f) * s);
+                kit.Box(p.PlankB, new Vector3(side * 0.4f, 0.2f, -0.2f) * s, new Vector3(0.18f, 0.26f, 0.22f) * s);
+                kit.Box(p.Red, new Vector3(side * 0.41f, 0.34f, -0.2f) * s, new Vector3(0.2f, 0.07f, 0.24f) * s);
+            }
+
+            // Dibine kayışlarla bağlanmış rulo örtü; balıkları kapatmaz.
+            kit.Beam(p.Red, new Vector3(-0.42f, 0.02f, -0.36f) * s, new Vector3(0.42f, 0.02f, -0.36f) * s, 0.19f * s);
+            for (int side = -1; side <= 1; side += 2)
+                kit.Beam(p.Rope, new Vector3(side * 0.22f - 0.03f, 0.02f, -0.36f) * s,
+                    new Vector3(side * 0.22f + 0.03f, 0.02f, -0.36f) * s, 0.215f * s);
+        }
+
+        private FishStack BuildBasket(HarborPlayer player, out GameObject small, out GameObject big, out GameObject pack)
         {
             // Balık yığını (kök) şapkanın arka siperinden geride durur; sepetler sırta yaslansın diye biraz önde.
             Transform root = Empty("Sepet", player.Model, new Vector3(0f, 0.66f, -0.70f)).transform;
@@ -140,8 +143,13 @@ namespace Tidebound.EditorTools
             BasketMesh(large, 0.26f, 0.38f, 0.58f);
             big = Part("BuyukSepet", root, large, new Vector3(0f, -0.08f, 0.09f), true, "BasketBig");
             big.SetActive(false);
+            var frame = new MeshKit();
+            PackBasketMesh(frame, 1f);
+            pack = Part("SirtKufesi", root, frame, new Vector3(0f, -0.14f, 0.06f), true, "BasketPack");
+            pack.SetActive(false);
 
-            int capacity = Mathf.Max(harbor.Config.basketCapacity, harbor.Config.bigBasketCapacity);
+            int capacity = Mathf.Max(harbor.Config.packBasketCapacity,
+                Mathf.Max(harbor.Config.basketCapacity, harbor.Config.bigBasketCapacity));
             GameObject[] slots = FishColumn(root, capacity, 0.5f, 0.14f, 0.8f, "SepetBaligi");
             Transform mouth = Empty("Agiz", root, new Vector3(0f, 0.8f, 0f)).transform;
 
@@ -149,6 +157,12 @@ namespace Tidebound.EditorTools
             Set(stack, "sardineLook", fishMaterials);
             Set(stack, "bassLook", bassMaterials);
             Set(stack, "crabLook", crabMaterials);
+            Set(stack, "squidLook", squidMaterials);
+            var places = new Vector3[capacity];
+            for (int i = 0; i < places.Length; i++)
+                places[i] = new Vector3(i % 2 == 0 ? -0.15f : 0.15f, 0.53f + i / 2 * 0.12f + i % 2 * 0.05f,
+                    i % 4 < 2 ? 0.07f : -0.03f);
+            Set(stack, "packPlaces", places);
             return stack;
         }
 
@@ -165,6 +179,7 @@ namespace Tidebound.EditorTools
             Set(stack, "fishSlots", slots);
             Set(stack, "fishMesh", fishMesh);
             Set(stack, "crabMesh", crabMesh);
+            Set(stack, "squidMesh", squidMesh);
             return stack;
         }
 
@@ -354,11 +369,13 @@ namespace Tidebound.EditorTools
                 kit.Beam(p.WoodDark, new Vector3(x * 1.05f, 0.6f, 0.52f), new Vector3(x * 1.05f, 1.45f, 0.52f), 0.1f);
             kit.Box(p.Cream, new Vector3(0f, 1.28f, 0.54f), new Vector3(2.2f, 0.42f, 0.08f));
             bool crab = kind == FishKind.Crab;
+            bool squid = kind == FishKind.Squid;
             if (crab) CatchCrab(kit, p, new Vector3(0f, 1.6f, 0.52f), 1.7f);
+            else if (squid) CatchSquid(kit, p, new Vector3(0.05f, 1.66f, 0.52f), 1.9f);
             else Fish(kit, p, new Vector3(0f, 1.28f, 0.44f), Quaternion.Euler(0f, 90f, 0f), 1.2f, skin);
             GameObject body = Part("Govde", root.transform, kit, default, true, meshName);
 
-            // Biriken stok görünsün diye üç kat balık (veya yengeç).
+            // Biriken stok görünsün diye üç kat balık (veya yengeç, kalamar).
             var slots = new GameObject[36];
             for (int i = 0; i < slots.Length; i++)
             {
@@ -366,12 +383,12 @@ namespace Tidebound.EditorTools
                 int column = i % 6;
                 int row = i % 12 / 6;
                 var at = new Vector3((column - 2.5f) * 0.33f + (layer % 2) * 0.09f, 0.8f + layer * 0.13f, (row - 0.5f) * -0.4f);
-                slots[i] = Instance("TezgahBaligi" + i, body.transform, crab ? crabMesh : fishMesh, look, at);
-                // Balık yan yatar, yengeç düz durur.
-                slots[i].transform.localRotation = crab
-                    ? Quaternion.Euler(0f, 180f + (i * 53 % 70) - 35f, 0f)
+                slots[i] = Instance("TezgahBaligi" + i, body.transform, squid ? squidMesh : crab ? crabMesh : fishMesh, look, at);
+                // Balık yan yatar, yengeç ve kalamar düz durur.
+                slots[i].transform.localRotation = crab || squid
+                    ? Quaternion.Euler(0f, (squid ? 90f : 180f) + (i * 53 % 70) - 35f, 0f)
                     : Quaternion.Euler(0f, (i * 53 % 34) - 17f, 82f);
-                slots[i].transform.localScale = Vector3.one * (crab ? 0.72f : 0.85f);
+                slots[i].transform.localScale = Vector3.one * (crab ? 0.72f : squid ? 0.62f : 0.85f);
                 slots[i].SetActive(false);
             }
 
@@ -392,6 +409,7 @@ namespace Tidebound.EditorTools
             Set(zone, "player", player);
             Set(zone, "sounds", sounds);
             Set(zone, "radius", 1.3f);
+            Set(zone, "effects", effects);
             Set(zone, "from", basket);
             Set(zone, "to", counter);
             Set(zone, "marker", ring);
@@ -442,7 +460,6 @@ namespace Tidebound.EditorTools
             Set(money, "harbor", harbor);
             Set(money, "player", player);
             Set(money, "effects", effects);
-            Set(money, "hud", hud);
             Set(money, "sounds", sounds);
             Set(money, "marker", marker.transform);
             Set(money, "coins", coins);
@@ -456,34 +473,18 @@ namespace Tidebound.EditorTools
 
         // ---------------------------------------------------------------- Çalışanlar
 
-        private GameObject BuildCashier(string name, Vector3 position, float yaw, Material skin, Material hat,
-            out Transform pocket)
+        private GameObject BuildCashier(string name, Vector3 position, float yaw, NpcLook look, out Transform pocket)
         {
             var root = Empty(name, world, position);
             var pivot = Empty("Model", root.transform);
             pivot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            GameObject character = Character(pivot.transform, skin, out _);
-            Hat(character.transform, position, hat, p.Gold, "HatCashier");
+            Character(pivot.transform, look, out _);
             pocket = Empty("Cep", root.transform, new Vector3(0f, 1f, 0f)).transform;
-            NameTag(root.transform, "Cashier", 2.55f);
             root.SetActive(false);
             return root;
         }
 
         // ---------------------------------------------------------------- Tekneler
-
-        private (GameObject bubble, TMP_Text text) Bubble(Transform boat, float height)
-        {
-            RectTransform panel = ui.WorldPanel("Konusma", boat, boat.position + Vector3.up * height, new Vector2(330f, 74f), 0.9f, camera);
-            ui.Image("Zemin", panel, new Vector2(0.5f, 0.5f), Vector2.zero, panel.sizeDelta, ui.Panel, HarborUi.Ink);
-            var text = ui.Text("Metin", panel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(310f, 60f), "", 36f, Color.white);
-            HarborUi.Fit(text, 22f);
-            Billboard billboard = panel.GetComponent<Billboard>();
-            Set(billboard, "anchor", boat);
-            Set(billboard, "height", height);
-            panel.gameObject.SetActive(false);
-            return (panel.gameObject, text);
-        }
 
         private CustomerBoatDirector BuildCustomerBoat(string name, FishKind kind, Transform systems, FishStack counter,
             MoneyPile money, Vector3[] arrival, Vector3[] departure)
@@ -497,8 +498,8 @@ namespace Tidebound.EditorTools
             GameObject paint = Part("Kabuk", hull, shell, default, true, "CustomerShell");
 
             var details = new MeshKit();
-            CustomerDetails(details, p);
-            Part("Ayrintilar", hull, details, default, true, "CustomerDetails");
+            CustomerDetails(details, p, (int)kind);
+            Part("Ayrintilar", hull, details, default, true, "CustomerDetails" + (int)kind);
 
             Transform cargo = Empty("Yuk", hull, new Vector3(0f, 1.0f, 0.95f)).transform;
             ParticleSystem wake = Wake(root.transform, new Vector3(0f, 0.08f, -1.9f), 1.0f);
@@ -506,8 +507,6 @@ namespace Tidebound.EditorTools
             var motion = root.AddComponent<BoatMotion>();
             Set(motion, "hull", hull);
             Set(motion, "wake", wake);
-
-            (GameObject bubble, TMP_Text bubbleText) = Bubble(root.transform, 3.1f);
 
             var director = Empty(name + "Yonetimi", systems).AddComponent<CustomerBoatDirector>();
             Set(director, "kind", kind);
@@ -519,8 +518,6 @@ namespace Tidebound.EditorTools
             Set(director, "money", money);
             Set(director, "boat", motion);
             Set(director, "cargo", cargo);
-            Set(director, "bubble", bubble);
-            Set(director, "bubbleText", bubbleText);
             Set(director, "hullRenderer", paint.GetComponent<MeshRenderer>());
             Set(director, "hullColors", new[] { p.Coral, p.Yellow, p.Green, p.Pink, p.Blue });
             Set(director, "arrivalPath", arrival);
@@ -598,15 +595,12 @@ namespace Tidebound.EditorTools
             Set(motion, "hull", hull);
             Set(motion, "wake", wake);
 
-            (GameObject bubble, TMP_Text bubbleText) = Bubble(root.transform, 4.1f);
-
             boatMotions.Add(motion);
 
             var auto = Empty(name + "Yonetimi", systems).AddComponent<AutoFishingBoat>();
             Set(auto, "kind", kind);
             Set(auto, "harbor", harbor);
             Set(auto, "effects", effects);
-            Set(auto, "hud", hud);
             Set(auto, "sounds", sounds);
             Set(auto, "counter", counter);
             Set(auto, "boat", motion);
@@ -615,8 +609,6 @@ namespace Tidebound.EditorTools
             Set(auto, "netSplashPoint", splash);
             Set(auto, "cargo", cargo);
             Set(auto, "deckFish", deck);
-            Set(auto, "bubble", bubble);
-            Set(auto, "bubbleText", bubbleText);
             Set(auto, "deliveryPath", delivery);
             Set(auto, "outPath", outward);
             Set(auto, "returnPath", homeward);
@@ -667,9 +659,33 @@ namespace Tidebound.EditorTools
                 BuildPad(player, UpgradeId.CrabCove, CrabCovePadPosition, "Crab Cove", "Traps, crabs, new buyers"),
                 BuildPad(player, UpgradeId.MoreTraps, CrabPadPosition, "More Traps", "Two extra traps"),
                 BuildPad(player, UpgradeId.TastyBait, CrabPadPosition, "Tasty Bait", "Traps fill faster"),
+                BuildPad(player, UpgradeId.PackBasket, CrabPadPosition, "Pack Basket", "Carry even more"),
                 BuildPad(player, UpgradeId.BiggerTraps, CrabPadPosition, "Bigger\nTraps", "More crabs per haul"),
                 BuildPad(player, UpgradeId.CrabCashier, CrabPadPosition, "Crab\nCashier", "Collects crab money"),
-                BuildPad(player, UpgradeId.CrabHelper, CrabPadPosition, "Crab\nHelper", "Works the traps")
+                BuildPad(player, UpgradeId.CrabHelper, CrabPadPosition, "Crab\nHelper", "Works the traps"),
+                BuildPad(player, UpgradeId.HelperCrate, CrabPadPosition, "Bigger\nCrate", "More crabs per trip"),
+                BuildPad(player, UpgradeId.QuickHelper, CrabPadPosition, "Quick\nHelper", "Helper works faster"),
+                BuildPad(player, UpgradeId.SquidWaters, SquidWatersPadPosition, "Squid Waters", "A boat of your own"),
+                BuildPad(player, UpgradeId.BiggerHold, SquidPadPosition, "Bigger Hold", "Carry more squid"),
+                BuildPad(player, UpgradeId.FasterOars, SquidPadPosition, "Faster Oars", "Row faster"),
+                BuildPad(player, UpgradeId.BrightLantern, SquidPadPosition, "Bright\nLantern", "Scoop squid faster"),
+                BuildPad(player, UpgradeId.SquidCashier, SquidPadPosition, "Squid\nCashier", "Collects squid money"),
+                BuildPad(player, UpgradeId.Deckhand, SquidPadPosition, "Deckhand", "A second boat fishes"),
+                BuildPad(player, UpgradeId.DeckhandNet, SquidPadPosition, "Deckhand's\nNet", "Brings back more squid"),
+                BuildPad(player, UpgradeId.DeckhandMotor, SquidPadPosition, "Outboard\nMotor", "Deckhand moves faster"),
+                BuildPad(player, UpgradeId.SeasideRestaurant, RestaurantPadPosition, "Seaside\nRestaurant", "Cook for your guests"),
+                BuildPad(player, UpgradeId.Chef, DiningPadPosition, "Chef", "Cooks for you"),
+                BuildPad(player, UpgradeId.MoreTables, DiningPadPosition, "More Tables", "Seat more guests"),
+                BuildPad(player, UpgradeId.TerraceLights, DiningPadPosition, "Terrace\nLights", "Guests visit more often"),
+                BuildPad(player, UpgradeId.RestaurantCashier, DiningPadPosition, "Restaurant\nCashier", "Collects the bills"),
+                BuildPad(player, UpgradeId.Waiter, DiningPadPosition, "Waiter", "Serves the plates"),
+                BuildPad(player, UpgradeId.VipGuests, DiningPadPosition, "VIP\nGuests", "Rich guests pay big"),
+                BuildPad(player, UpgradeId.WaiterTray, DiningPadPosition, "Bigger Tray", "Waiter carries two"),
+                BuildPad(player, UpgradeId.QuickWaiter, DiningPadPosition, "Quick Waiter", "Serves faster"),
+                BuildPad(player, UpgradeId.Shipyard, ShipyardPadPosition, "Shipyard", "Build a steamer"),
+                BuildPad(player, UpgradeId.ShipHull, SteamerPadPosition, "Steamer\nHull", "Your ship takes shape"),
+                BuildPad(player, UpgradeId.ShipCabin, SteamerPadPosition, "Steamer\nCabin", "A cabin and a bridge"),
+                BuildPad(player, UpgradeId.ShipFunnel, SteamerPadPosition, "Steamer\nFunnel", "Smoke and lights")
             };
         }
 
@@ -681,6 +697,21 @@ namespace Tidebound.EditorTools
             kit.Beam(p.Metal, head + new Vector3(0f, -0.2f, 0f), head + new Vector3(0f, -0.72f, -0.05f), 0.12f);
             kit.Box(p.Gold, head + new Vector3(0f, -0.7f, -0.17f), new Vector3(0.36f, 0.08f, 0.05f));
             kit.Box(p.Gold, head + new Vector3(0f, -0.7f, -0.17f), new Vector3(0.08f, 0.36f, 0.05f));
+        }
+
+        /// <summary>Hız çizgili bir çift ayakkabı.</summary>
+        private void SpeedShoes(MeshKit kit, Material leather, Material streak)
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var sole = new Vector3(0.12f, 0f, s * 0.19f);
+                kit.Box(p.White, sole + new Vector3(0f, 0.04f, 0f), new Vector3(0.56f, 0.08f, 0.26f));
+                kit.Box(leather, sole + new Vector3(0.02f, 0.18f, 0f), new Vector3(0.5f, 0.2f, 0.24f));
+                kit.Box(leather, sole + new Vector3(-0.13f, 0.34f, 0f), new Vector3(0.2f, 0.14f, 0.23f));
+                for (int i = 0; i < 3; i++)
+                    kit.Box(streak, sole + new Vector3(-0.5f - i * 0.04f, 0.1f + i * 0.14f, 0f),
+                        new Vector3(0.26f - i * 0.04f, 0.045f, 0.06f));
+            }
         }
 
         private void PadSample(MeshKit kit, UpgradeId id)
@@ -702,6 +733,8 @@ namespace Tidebound.EditorTools
                     break;
 
                 case UpgradeId.Net:
+                case UpgradeId.DeckhandNet:
+                    if (id == UpgradeId.DeckhandNet) CatchSquid(kit, p, new Vector3(0.02f, 0.38f, -0.14f), 1.1f);
                     const int sides = 10;
                     for (int i = 0; i < sides; i++)
                     {
@@ -762,9 +795,109 @@ namespace Tidebound.EditorTools
                     kit.Frustum(p.Yellow, new Vector3(0f, 0.6f, 0f), 0.25f, 0.14f, 0.22f, 12, Quaternion.identity);
                     break;
 
+                case UpgradeId.SquidWaters:
+                    CatchSquid(kit, p, new Vector3(0f, 0.34f, 0f), 1.9f);
+                    for (int i = 0; i < 4; i++)
+                        kit.Box(i % 2 == 0 ? p.PlankA : p.PlankC, new Vector3(-0.33f + i * 0.22f, 0f, 0f), new Vector3(0.2f, 0.09f, 0.75f));
+                    break;
+
+                case UpgradeId.BiggerHold:
+                    Crate(kit, p, new Vector3(-0.18f, 0f, 0f), 0.46f, 14f);
+                    Crate(kit, p, new Vector3(0.26f, 0f, 0.06f), 0.34f, -18f);
+                    CatchSquid(kit, p, new Vector3(-0.14f, 0.55f, 0f), 0.9f);
+                    break;
+
+                case UpgradeId.FasterOars:
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        kit.Beam(p.PlankA, new Vector3(s * 0.34f, 0f, 0f), new Vector3(-s * 0.28f, 0.72f, 0f), 0.08f);
+                        kit.Box(p.Red, new Vector3(s * 0.4f, -0.07f, 0f), new Vector3(0.2f, 0.34f, 0.06f), Quaternion.Euler(0f, 0f, s * 40f));
+                    }
+
+                    break;
+
+                case UpgradeId.BrightLantern:
+                    kit.Box(p.WoodDark, new Vector3(0f, 0.03f, 0f), new Vector3(0.5f, 0.08f, 0.5f));
+                    kit.Box(p.Glow, new Vector3(0f, 0.34f, 0f), new Vector3(0.32f, 0.5f, 0.32f));
+                    kit.Frustum(p.Teal, new Vector3(0f, 0.62f, 0f), 0.36f, 0.03f, 0.24f, 6, Quaternion.identity);
+                    break;
+
+                case UpgradeId.Deckhand:
+                    RowboatMesh(kit, p.Coral, p.White);
+                    break;
+
+                case UpgradeId.SeasideRestaurant:
+                    DishMesh(kit, 0, new Vector3(0f, 0.1f, 0f), 1.5f);
+                    kit.Beam(p.Coral, new Vector3(-0.5f, 0.55f, 0f), new Vector3(0f, 0.86f, 0f), 0.1f);
+                    kit.Beam(p.Coral, new Vector3(0.5f, 0.55f, 0f), new Vector3(0f, 0.86f, 0f), 0.1f);
+                    break;
+
+                case UpgradeId.MoreTables:
+                    kit.Cylinder(p.WoodDark, Vector3.zero, 0.07f, 0.4f, 8);
+                    kit.Cylinder(p.White, new Vector3(0f, 0.4f, 0f), 0.38f, 0.07f, 14, p.Cream);
+                    kit.Cylinder(p.PlankC, new Vector3(0.55f, 0f, 0f), 0.15f, 0.2f, 8, p.PlankA);
+                    kit.Cylinder(p.PlankC, new Vector3(-0.55f, 0f, 0f), 0.15f, 0.2f, 8, p.PlankA);
+                    break;
+
+                case UpgradeId.Chef:
+                    kit.Cylinder(p.White, Vector3.zero, 0.27f, 0.34f, 12);
+                    kit.Ball(p.White, new Vector3(0f, 0.45f, 0f), new Vector3(0.38f, 0.22f, 0.38f));
+                    break;
+
+                case UpgradeId.Waiter:
+                    kit.Beam(p.Navy, new Vector3(0f, -0.05f, 0f), new Vector3(0f, 0.32f, 0f), 0.09f);
+                    DishMesh(kit, 1, new Vector3(0f, 0.34f, 0f), 1.4f);
+                    break;
+
+                case UpgradeId.VipGuests:
+                    // Altın tokalı evrak çantası ve üstünde altın top.
+                    kit.Box(p.Navy, new Vector3(0f, 0.14f, 0f), new Vector3(0.64f, 0.38f, 0.22f));
+                    kit.Box(p.Gold, new Vector3(0f, 0.16f, -0.12f), new Vector3(0.14f, 0.1f, 0.03f));
+                    kit.Beam(p.Gold, new Vector3(-0.1f, 0.36f, 0f), new Vector3(0.1f, 0.36f, 0f), 0.05f);
+                    kit.Ball(p.Gold, new Vector3(0f, 0.68f, 0f), new Vector3(0.22f, 0.22f, 0.22f));
+                    break;
+
+                case UpgradeId.WaiterTray:
+                    kit.Box(p.Navy, new Vector3(0f, 0.12f, 0f), new Vector3(1.04f, 0.07f, 0.5f));
+                    DishMesh(kit, 1, new Vector3(-0.26f, 0.18f, 0f), 0.95f);
+                    DishMesh(kit, 2, new Vector3(0.26f, 0.18f, 0f), 0.95f);
+                    break;
+
+                case UpgradeId.QuickWaiter:
+                    SpeedShoes(kit, p.Blue, p.Yellow);
+                    break;
+
+                case UpgradeId.QuickHelper:
+                    SpeedShoes(kit, p.Yellow, p.White);
+                    break;
+
+                case UpgradeId.PackBasket:
+                    PackBasketMesh(kit, 0.62f);
+                    break;
+
+                case UpgradeId.HelperCrate:
+                    Crate(kit, p, Vector3.zero, 0.56f, 12f);
+                    CatchCrab(kit, p, new Vector3(-0.12f, 0.66f, 0f), 1f);
+                    CatchCrab(kit, p, new Vector3(0.16f, 0.62f, 0.08f), 0.9f);
+                    break;
+
+                case UpgradeId.DeckhandMotor:
+                    OutboardMotor(kit, Vector3.zero);
+                    break;
+
+                case UpgradeId.TerraceLights:
+                    kit.Beam(p.WoodDark, new Vector3(-0.45f, 0.62f, 0f), new Vector3(0.45f, 0.62f, 0f), 0.04f);
+                    for (int i = 0; i < 4; i++)
+                        kit.Ball(i % 2 == 0 ? p.Yellow : p.Pink, new Vector3(-0.36f + i * 0.24f, 0.48f, 0f), new Vector3(0.09f, 0.12f, 0.09f));
+                    kit.Box(p.PlankB, new Vector3(0f, 0.08f, 0f), new Vector3(0.55f, 0.18f, 0.24f));
+                    for (int i = 0; i < 4; i++) kit.Ball(p.Green, new Vector3(-0.2f + i * 0.13f, 0.24f, 0f), Vector3.one * 0.09f);
+                    break;
+
                 case UpgradeId.Cashier:
                 case UpgradeId.BassCashier:
                 case UpgradeId.CrabCashier:
+                case UpgradeId.SquidCashier:
+                case UpgradeId.RestaurantCashier:
                     CoinStack(kit, new Vector3(-0.22f, 0f, 0f), 5);
                     CoinStack(kit, new Vector3(0.12f, 0f, 0.1f), 8);
                     CoinStack(kit, new Vector3(0.22f, 0f, -0.18f), 3);
@@ -789,6 +922,22 @@ namespace Tidebound.EditorTools
                     kit.Frustum(p.Metal, Vector3.zero, 0.2f, 0.28f, 0.42f, 9, Quaternion.identity, p.RockDark);
                     Fish(kit, p, new Vector3(0f, 0.5f, 0f), Quaternion.Euler(-35f, 90f, 0f), 1f, p.Levrek);
                     Fish(kit, p, new Vector3(0.1f, 0.46f, 0.08f), Quaternion.Euler(-20f, 20f, 0f), 0.8f, p.Levrek);
+                    break;
+
+                case UpgradeId.Shipyard:
+                    ShipyardSample(kit);
+                    break;
+
+                case UpgradeId.ShipHull:
+                    SteamerHull(() => kit);
+                    break;
+
+                case UpgradeId.ShipCabin:
+                    SteamerCabin(() => kit);
+                    break;
+
+                case UpgradeId.ShipFunnel:
+                    SteamerFunnel(() => kit);
                     break;
 
                 case UpgradeId.LevrekPier:
@@ -821,18 +970,41 @@ namespace Tidebound.EditorTools
                 model.transform.localScale = Vector3.one * 0.28f;
                 model.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             }
+            else if (id == UpgradeId.Deckhand)
+            {
+                model.transform.localScale = Vector3.one * 0.45f;
+                model.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                model.transform.localPosition = new Vector3(0f, 0.1f, 0f);
+            }
             else if (id == UpgradeId.BoatNet || id == UpgradeId.BassBoatNet)
             {
                 // Ağ yukarıdan sarkacak biçimde modellendi; noktanın üstünde dursun.
                 model.transform.localScale = new Vector3(0.6f, 0.32f, 0.6f);
                 model.transform.localPosition = new Vector3(0f, 0.75f, 0f);
             }
-            else if (id == UpgradeId.BoatEngine || id == UpgradeId.BassBoatEngine)
+            else if (id == UpgradeId.BoatEngine || id == UpgradeId.BassBoatEngine || id == UpgradeId.DeckhandMotor)
             {
                 model.transform.localScale = Vector3.one * 0.8f;
                 model.transform.localPosition = new Vector3(0f, 0.55f, 0f);
             }
-            else if (id != UpgradeId.Net)
+            else if (id == UpgradeId.ShipHull)
+            {
+                model.transform.localScale = Vector3.one * 0.13f;
+                model.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                model.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+            }
+            else if (id == UpgradeId.ShipCabin)
+            {
+                // Gemi parçaları gemideki yerleriyle modellendi; noktanın ortasına çekilir.
+                model.transform.localScale = Vector3.one * 0.3f;
+                model.transform.localPosition = new Vector3(0f, -0.27f, 0.5f);
+            }
+            else if (id == UpgradeId.ShipFunnel)
+            {
+                model.transform.localScale = Vector3.one * 0.36f;
+                model.transform.localPosition = new Vector3(0f, -0.8f, 0.9f);
+            }
+            else if (id != UpgradeId.Net && id != UpgradeId.DeckhandNet)
             {
                 model.transform.localScale = Vector3.one * 0.8f;
             }
@@ -848,7 +1020,7 @@ namespace Tidebound.EditorTools
                 HarborHud.FishColor);
             HarborUi.Fit(effect, 18f);
             var price = ui.Text("Fiyat", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -50f), new Vector2(310f, 44f),
-                harbor.PriceOf(id) + " Gold", 36f, HarborHud.GoldColor);
+                GoldText.Short(harbor.PriceOf(id)) + " Gold", 36f, HarborHud.GoldColor);
             HarborUi.Fit(price, 22f);
             Sprite square = HarborAssets.Icon("ui_square", 8, _ => Color.white);
             ui.Image("Cubuk", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -83f), new Vector2(290f, 12f), square, new Color(1f, 1f, 1f, 0.16f));

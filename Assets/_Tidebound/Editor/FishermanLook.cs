@@ -37,7 +37,7 @@ namespace Tidebound.EditorTools
 
         private static readonly Vector3 HeadCenter = new Vector3(0f, 1.62f, 0f);
 
-        private sealed class Shape
+        internal sealed class Shape
         {
             public readonly List<Vector3> Vertices = new List<Vector3>();
             public readonly List<int> Triangles = new List<int>();
@@ -266,7 +266,7 @@ namespace Tidebound.EditorTools
             });
         }
 
-        private static int Nearest(Vector3[] points, Vector3 target)
+        internal static int Nearest(Vector3[] points, Vector3 target)
         {
             int nearest = 0;
             float best = float.MaxValue;
@@ -556,7 +556,7 @@ namespace Tidebound.EditorTools
         // ---------------------------------------------------------------- Geometri
 
         /// <summary>Satırlar yukarıdan aşağıya, sütunlar açı artacak yönde verilirse yüzey dışa bakar.</summary>
-        private static void Grid(Shape shape, Vector3[][] rows, bool wrap)
+        internal static void Grid(Shape shape, Vector3[][] rows, bool wrap)
         {
             int start = shape.Vertices.Count;
             int columns = rows[0].Length;
@@ -572,7 +572,7 @@ namespace Tidebound.EditorTools
             }
         }
 
-        private static Shape Ellipsoid(Vector3 center, Vector3 radius, Quaternion rotation)
+        internal static Shape Ellipsoid(Vector3 center, Vector3 radius, Quaternion rotation)
         {
             var rows = new Vector3[9][];
             for (int i = 0; i < rows.Length; i++)
@@ -592,7 +592,7 @@ namespace Tidebound.EditorTools
         }
 
         /// <summary>Yol boyunca incelip kalınlaşan boru; depth 1'den küçükse yassılaşır.</summary>
-        private static Shape Tube(Vector3[] keys, float[] radii, float depth, System.Func<Vector3, Vector3> outward, int steps)
+        internal static Shape Tube(Vector3[] keys, float[] radii, float depth, System.Func<Vector3, Vector3> outward, int steps)
         {
             var rows = new Vector3[steps + 1][];
             var centers = new Vector3[steps + 1];
@@ -642,7 +642,7 @@ namespace Tidebound.EditorTools
         }
 
         /// <summary>(x, değer) çiftleri arasında doğrusal ara değer.</summary>
-        private static float Curve(float x, params float[] pairs)
+        internal static float Curve(float x, params float[] pairs)
         {
             if (x <= pairs[0]) return pairs[1];
             for (int i = 2; i < pairs.Length; i += 2)
@@ -652,11 +652,11 @@ namespace Tidebound.EditorTools
         }
 
         /// <summary>Y ekseni çevresinde, 0 derece ileri (+Z) olan yatay yön.</summary>
-        private static Vector3 Radial(float degrees) =>
+        internal static Vector3 Radial(float degrees) =>
             new Vector3(Mathf.Sin(degrees * Mathf.Deg2Rad), 0f, Mathf.Cos(degrees * Mathf.Deg2Rad));
 
         /// <summary>Işının üçgen listesine uzaklığı (en uzak veya en yakın isabet); isabet yoksa -1.</summary>
-        private static float Hit(List<Vector3> soup, Vector3 origin, Vector3 direction, bool farthest)
+        internal static float Hit(List<Vector3> soup, Vector3 origin, Vector3 direction, bool farthest)
         {
             float best = -1f;
             for (int i = 0; i < soup.Count; i += 3)

@@ -47,6 +47,9 @@ namespace Tidebound.EditorTools
                 at + new Vector3(radiusX, 0f, radiusZ), at + new Vector3(radiusX, 0f, -radiusZ)
             }, Vector2.zero, color);
 
+            /// <summary>Verilen dört köşeli dikdörtgen ışık (cam yüzü, led şeridi). Köşeler: sol alt, sol üst, sağ üst, sağ alt.</summary>
+            public void Rect(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color) => Quad(new[] { a, b, c, d }, Vector2.zero, color);
+
             private void Quad(Vector3[] quad, Vector2 size, Color color)
             {
                 int start = points.Count;
@@ -180,6 +183,45 @@ namespace Tidebound.EditorTools
             PlaceLights("YengecIsik", decorations, lights);
         }
 
+        /// <summary>Squid Dock'un ışıkları; iskele süsleriyle birlikte belirir.</summary>
+        private void SquidLights(Transform decorations)
+        {
+            NightMaterials();
+            var lights = new Lights();
+            var wire = new MeshKit();
+            var west = new Vector3(-8.65f, 2.52f, 13.05f);
+            var east = new Vector3(-2.95f, 2.52f, 13.05f);
+            var back = new Vector3(-8.65f, 2.52f, 8.8f);
+            lights.Lamp(west, 0.64f);
+            lights.Lamp(east, 0.64f);
+            lights.Lamp(back, 0.64f);
+            Garland(wire, lights, west + Vector3.down * 0.1f, back + Vector3.down * 0.1f, 9, 0.32f);
+            lights.Soft.Pool(new Vector3(-6.2f, 0.12f, 14.3f), 2.4f, 1.3f, Warm * 0.14f);
+            Part("KalamarAmpulleri", decorations, wire, default, false, "SquidGarland");
+            PlaceLights("KalamarIsik", decorations, lights);
+        }
+
+        /// <summary>Restoran terasının ışıkları; teras süsleriyle birlikte belirir.</summary>
+        private void RestaurantLights(Transform decorations)
+        {
+            NightMaterials();
+            var lights = new Lights();
+            var wire = new MeshKit();
+            var southWest = new Vector3(-12.2f, 2.52f, -4.68f);
+            var southEast = new Vector3(-5.2f, 2.52f, -4.68f);
+            lights.Lamp(southWest, 0.64f);
+            lights.Lamp(southEast, 0.64f);
+            var hut = new Vector3(-9.1f, 0.6f, 4.45f);
+            Quaternion turn = Quaternion.Euler(0f, 14f, 0f);
+            Vector3 H(float x, float y, float z) => hut + turn * new Vector3(x, y, z);
+            Garland(wire, lights, H(-1.7f, 1.52f, -1.96f), H(1.7f, 1.52f, -1.96f), 11, 0.1f);
+            lights.Halo.Halo(H(0f, 2.85f, -1.5f), 1.1f, Warm * 0.4f);
+            lights.Ground.Pool(new Vector3(-7f, 0.66f, 1.9f), 2f, 1.6f, new Color(1f, 0.76f, 0.46f));
+            lights.Soft.Pool(new Vector3(-8.7f, 0.12f, -5.8f), 3.6f, 1.1f, Warm * 0.15f);
+            Part("RestoranAmpulleri", decorations, wire, default, false, "RestaurantGarland");
+            PlaceLights("RestoranIsik", decorations, lights);
+        }
+
         private void BuildNight(GameObject systems, Transform player)
         {
             NightMaterials();
@@ -188,15 +230,15 @@ namespace Tidebound.EditorTools
             var wire = new MeshKit();
 
             // İskele ve ada fenerleri.
-            var left = new Vector3(-4.25f, 2.52f, 3.05f);
+            var left = new Vector3(-5f, 2.92f, 3.05f);
             var right = new Vector3(5.8f, 2.52f, 3.02f);
             lights.Lamp(left, 0.64f);
             lights.Lamp(right, 0.64f);
             lights.Lamp(new Vector3(5.2f, 2.32f, -6.35f), 0.64f);
             lights.Lamp(new Vector3(-5.35f, 2.4f, 3.5f), 0.665f);
-            var middle = new Vector3(1.1f, 2.55f, 3.32f);
+            var middle = new Vector3(1.1f, 2.9f, 3.32f);
             wire.Beam(p.WoodDark, new Vector3(middle.x, 0.7f, middle.z), middle, 0.09f);
-            Garland(wire, lights, left + Vector3.down * 0.1f, middle, 12, 0.36f);
+            Garland(wire, lights, left + Vector3.down * 0.1f, middle, 13, 0.3f);
             Garland(wire, lights, middle, right + Vector3.down * 0.1f, 11, 0.34f);
 
             // Kulübe: pencere ışığı ve saçak ampulleri.
@@ -220,13 +262,16 @@ namespace Tidebound.EditorTools
             }
 
             // Ufuktaki fener: lamba parıltısı ve dönen hüzme.
-            var lamp = new Vector3(HorizonIsland.x + 2.4f, 5.5f, HorizonIsland.y + 0.4f);
-            lights.Halo.Halo(lamp, 3.4f, new Color(1f, 0.84f, 0.5f) * 0.8f, 1.2f);
-            lights.Halo.Halo(lamp, 1f, new Color(1f, 0.96f, 0.8f), 1.3f);
+            var lamp = new Vector3(HorizonLighthouse.x, 1.1f + 4.4f * LighthouseScale, HorizonLighthouse.y);
+            if (HorizonLighthouseLit)
+            {
+                lights.Halo.Halo(lamp, 3.4f, new Color(1f, 0.84f, 0.5f) * 0.8f, 1.2f);
+                lights.Halo.Halo(lamp, 1f, new Color(1f, 0.96f, 0.8f), 1.3f);
+            }
 
             Part("Ampuller", night, wire, default, false, "NightGarland");
             PlaceLights("LimanIsik", night, lights);
-            Transform beam = LighthouseBeam(night, lamp);
+            Transform beam = HorizonLighthouseLit ? LighthouseBeam(night, lamp) : null;
 
             BoatLights();
             GameObject fireflies = Fireflies(night, player);
@@ -245,7 +290,8 @@ namespace Tidebound.EditorTools
             Set(cycle, "playerLight", glow);
             Set(cycle, "nightOnly", fireflies);
             Set(cycle, "dayOnly", dayLife.ToArray());
-            Set(cycle, "beam", beam);
+            if (beam != null) Set(cycle, "beam", beam);
+            BuildNightSky(night);
         }
 
         private Transform LighthouseBeam(Transform parent, Vector3 lamp)

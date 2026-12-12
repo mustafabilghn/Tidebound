@@ -26,6 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Billboard: 1
+    - _Box: 0
     - _SrcBlend: 1
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
