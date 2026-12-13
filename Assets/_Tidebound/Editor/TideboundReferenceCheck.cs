@@ -59,6 +59,8 @@ namespace Tidebound.EditorTools
                         if (component is UpgradePad && property.name == "gate") continue;
                         // Dalış balıklarından yalnız sürü takipçilerinin lideri vardır.
                         if (component is DiveFish && property.name == "leader") continue;
+                        // Fener yalnızca fener balığındadır.
+                        if (component is DiveFish && property.name == "lure") continue;
                         // Ufuk adasının feneri sönükken dönen hüzme yoktur.
                         if (component is DayNightCycle && property.name == "beam") continue;
                         problems.Add($"{node.name} / {component.GetType().Name}.{property.propertyPath}: boş");

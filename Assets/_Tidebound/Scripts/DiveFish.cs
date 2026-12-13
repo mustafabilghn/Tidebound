@@ -19,6 +19,10 @@ namespace Tidebound
         public static float DiverSpeed;
         /// <summary>Gecelik değeri (0 gündüz, 1 gece); yalnızca geceleri görünen balıklar buna bakar. DiveZone doldurur.</summary>
         public static float Night;
+        /// <summary>Denizaltının farı açık mı; karanlıkta saklanan balıklar buna bakar.</summary>
+        public static bool Lit = true;
+        // Far üstüne tutulan saklı balık bu kadar saniye donakalır, sonra kaçar: atış penceresi.
+        private const float Startle = 1.6f;
 
         [Tooltip("SpeciesId; küçük süs balıklarında -1.")]
         [SerializeField] private int species = -1;
@@ -46,6 +50,14 @@ namespace Tidebound
         [SerializeField] private bool nightOnly;
         [Tooltip("Zıpkının bu balığa değdiği sayılan yarıçap (m).")]
         [SerializeField, Min(0.2f)] private float hitRadius = 1f;
+        [Tooltip("Karanlıkta yalnız feneri görünür; far açılınca gövdesi belirir (fener balığı).")]
+        [SerializeField] private bool lurker;
+        [Tooltip("Saklı balığın karanlıkta parlayan feneri.")]
+        [SerializeField] private Transform lure;
+        [Tooltip("Dipte oturan canlı: zemine yaslanır, uzun uzun durup ara sıra ağır ağır yer değiştirir.")]
+        [SerializeField] private bool grounded;
+        [Tooltip("Dipte oturanın gövde merkezinin zeminden yüksekliği (m).")]
+        [SerializeField, Min(0f)] private float rest;
 
         private Vector3 target;
         private float cruise;
@@ -55,6 +67,8 @@ namespace Tidebound
         private float hiddenUntil;
         private int life;
         private float hurt;
+        private float litFor;
+        private float pause;
 
         public int Species => species;
         public float HitRadius => hitRadius;
@@ -62,6 +76,7 @@ namespace Tidebound
         public float Cruise => cruise;
         /// <summary>Vurulmuş balık bir süre ortadan kalkar; sonra denizin başka yerinde yeniden belirir.</summary>
         public bool NightOnly => nightOnly;
+        public bool Lurker => lurker;
         public bool Hidden => hiddenUntil > Time.time || nightOnly && Night < 0.45f;
         /// <summary>Kalan can, 0 ile 1 arası.</summary>
         public float HealthFraction => life / (float)health;
@@ -79,6 +94,7 @@ namespace Tidebound
         {
             hiddenUntil = Time.time + seconds;
             body.gameObject.SetActive(false);
+            if (lure != null) lure.gameObject.SetActive(false);
             life = health;
         }
 
@@ -105,6 +121,68 @@ namespace Tidebound
                 transform.position = RandomPoint();
                 transform.rotation = Quaternion.Euler(0f, Random.value * 360f, 0f);
             }
+
+            if (grounded)
+            {
+                pause = Random.Range(2f, 8f);
+                transform.position = Settle(transform.position);
+            }
+        }
+
+        // Kayanın dışına çıkarır ve zemine oturtur (derin bölgede çarpıştırıcısı olan yalnız tabandır).
+        private Vector3 Settle(Vector3 at)
+        {
+            // Kayadan itip yeniden zemine oturtmak birkaç turda yana doğru dışarı çıkarır.
+            for (int i = 0; ; i++)
+            {
+                if (Physics.Raycast(new Vector3(at.x, areaCenter.y + 14f, at.z), Vector3.down, out RaycastHit floor, 40f, ~0, QueryTriggerInteraction.Ignore))
+                    at.y = floor.point.y + rest;
+                if (i == 4 || !DiveRocks.Push(ref at, hitRadius * 0.45f, out _)) return at;
+            }
+        }
+
+        private void Crawl(float deltaTime)
+        {
+            Vector3 position = transform.position;
+            Vector3 aim = Vector3.zero;
+            float pace = 0f;
+            float turn = turnRate;
+            float distance = Diver != null ? (position - Diver.position).magnitude : float.MaxValue;
+            float noise = Mathf.Clamp01((DiverSpeed - 0.8f) / 2.4f);
+            if (distance < fleeRadius * Mathf.Lerp(0.5f, 1f, noise) * (hurt > 0f ? 1.8f : 1f))
+            {
+                // Ürktü: dalıcıdan uzağa kaçışır.
+                aim = position - Diver.position;
+                pace = cruise * fleeBoost;
+                turn *= 4f;
+            }
+            else
+            {
+                pause -= deltaTime;
+                if (pause <= 0f)
+                {
+                    aim = target - position;
+                    pace = cruise;
+                    // Vardı ya da yeterince yürüdü: yine uzun uzun durur.
+                    if (new Vector2(aim.x, aim.z).sqrMagnitude < 0.5f || pause < -6f)
+                    {
+                        pause = Random.Range(5f, 12f);
+                        PickTarget();
+                    }
+                }
+            }
+
+            aim.y = 0f;
+            if (pace > 0f && aim.sqrMagnitude > 0.001f)
+            {
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(aim), turn * deltaTime);
+                Vector3 moved = position + transform.forward * pace * deltaTime;
+                moved.x = Mathf.Clamp(moved.x, areaCenter.x - areaHalf.x, areaCenter.x + areaHalf.x);
+                moved.z = Mathf.Clamp(moved.z, areaCenter.z - areaHalf.z, areaCenter.z + areaHalf.z);
+                transform.position = Settle(moved);
+            }
+
+            body.localRotation = Quaternion.Euler(0f, pace > 0f ? Mathf.Sin(Time.time * 7f + phase) * wiggle : 0f, 0f);
         }
 
         private Vector3 RandomPoint() => areaCenter + new Vector3(Random.Range(-areaHalf.x, areaHalf.x),
@@ -139,13 +217,20 @@ namespace Tidebound
             if (hiddenUntil > 0f && Time.time >= hiddenUntil)
             {
                 hiddenUntil = 0f;
-                transform.position = RandomPoint();
+                transform.position = grounded ? Settle(RandomPoint()) : RandomPoint();
                 life = health;
             }
 
             bool show = !Hidden;
-            if (body.gameObject.activeSelf != show) body.gameObject.SetActive(show);
+            bool seen = show && (!lurker || Lit);
+            if (body.gameObject.activeSelf != seen) body.gameObject.SetActive(seen);
+            if (lure != null && lure.gameObject.activeSelf != show) lure.gameObject.SetActive(show);
             hurt = Mathf.Max(0f, hurt - deltaTime);
+            if (grounded)
+            {
+                Crawl(deltaTime);
+                return;
+            }
 
             Vector3 position = transform.position;
             Vector3 aim;
@@ -175,6 +260,15 @@ namespace Tidebound
                 // Sessiz ve yavaş yaklaşan balığı geç ürkütür; hızlı gelen uzaktan fark edilir.
                 float noise = Mathf.Clamp01((DiverSpeed - 0.8f) / 2.4f);
                 float scare = fleeRadius * Mathf.Lerp(0.5f, 1f, noise) * (hurt > 0f ? 1.5f : 1f);
+                if (lurker)
+                {
+                    // Karanlıkta hiç ürkmez; far tutulunca bir an donakalır, sonra kaçar.
+                    bool caught = Lit && distance < scare * 1.6f;
+                    litFor = caught ? litFor + deltaTime : 0f;
+                    if (caught && litFor < Startle && hurt <= 0f) pace *= 0.25f;
+                    if (!caught || litFor < Startle && hurt <= 0f) scare = 0f;
+                }
+
                 if (distance < scare)
                 {
                     frightened = true;
@@ -204,6 +298,7 @@ namespace Tidebound
 
             float beat = Time.time * (3.2f + pace * 1.1f) + phase;
             body.localRotation = Quaternion.Euler(0f, Mathf.Sin(beat) * wiggle, Mathf.Sin(beat * 0.5f) * 3f);
+            if (lure != null) lure.localRotation = body.localRotation;
         }
 
         // Kutunun dışına çıkarsa içeri döner.

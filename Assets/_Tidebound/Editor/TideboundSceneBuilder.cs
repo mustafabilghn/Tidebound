@@ -196,6 +196,7 @@ namespace Tidebound.EditorTools
             BuildLife(player.transform);
             BuildNight(systems, player.transform);
             DiveZone dive = BuildDive(player, aquarium);
+            SubZone deep = BuildSubmarine(player, aquarium);
             // Döngü gece ışıklarıyla birlikte kurulur.
             Set(squidBay.Waters, "cycle", cycle);
             BuildSoundscape(sounds.gameObject, player.transform);
@@ -300,12 +301,14 @@ namespace Tidebound.EditorTools
             Set(progression, "voyage", voyage);
             Set(progression, "aquarium", aquarium);
             Set(progression, "dive", dive);
+            Set(progression, "deep", deep);
             Set(progression, "craneTarget", Marker(targets, "Hedef_Vinc", CraneSpot + Vector3.up * 2.7f));
             Set(progression, "squidCounterTarget", Marker(targets, "Hedef_KalamarTezgahi", SquidDrop + Vector3.up * 2.7f));
             Set(progression, "shipView", Marker(targets, "Bakis_Tersane", new Vector3(10f, 1f, -11.2f)));
 
             BuildHorizonWalking();
             ConfigureWalkArea();
+            BuildAquariumPaths();
             Set(cameraRig, "target", player.transform);
             cameraRig.Snap();
             EditorUtility.SetDirty(walkArea);
@@ -585,7 +588,8 @@ namespace Tidebound.EditorTools
 
         private void BuildOcean()
         {
-            Mesh grid = HarborAssets.OceanGrid(250f, 130, new Vector3(4f, 0f, 16f));
+            // Akvaryum adası büyük: deniz kuzeye de uzanır.
+            Mesh grid = HarborAssets.OceanGrid(360f, 180, new Vector3(10f, 0f, 50f));
             Material water = HarborAssets.Ocean(new Vector4(HomeIsland.x, HomeIsland.y, 7.2f, 6.1f),
                 new Vector4(HorizonCenter.x, HorizonCenter.y, HorizonRadius.x * 1.19f, HorizonRadius.y * 1.19f));
             Instance("Okyanus", world, grid, new[] { water }, Vector3.zero, false);
@@ -766,11 +770,8 @@ namespace Tidebound.EditorTools
         private void BuildHorizon()
         {
             Transform horizon = Empty("UfukAdasi", world).transform;
+            // Adanın kendisi (kumsal, çimen, sığ su) akvaryumla birlikte kurulur: kıyı çizgisi onun görselinden gelir.
             var kit = new MeshKit();
-            kit.Island(p.Sand, new[] { p.RockLight, p.RockDark }, HorizonCenter, HorizonRadius,
-                new[] { 1.1f, 0.15f, -1.3f }, new[] { 1f, 1.12f, 1.28f }, 16, 0.12f, 21);
-            kit.Island(p.Grass, new[] { p.Grass }, HorizonCenter + new Vector2(0f, 0.8f), new Vector2(17.8f, 11.6f),
-                new[] { 1.15f, 1.0f }, new[] { 1f, 1.08f }, 13, 0.14f, 5);
 
             // Deniz feneri.
             // Akvaryumun yanında küçük kalmasın diye fener büyütüldü (LighthouseScale).
@@ -790,10 +791,10 @@ namespace Tidebound.EditorTools
                     new Vector3(1.9f, 0.14f, 0.5f));
             for (int s = -1; s <= 1; s += 2)
                 kit.Cylinder(p.WoodDark, new Vector3(HorizonIsland.x - 2.4f + s * 0.9f, -1f, HorizonIsland.y - 7.8f), 0.14f, 1.9f, 8, p.PlankC);
-            Part("UfukAdasiZemini", horizon, kit, default, true, "HorizonIsland");
+            Part("UfukFeneri", horizon, kit, default, true, "HorizonIsland");
 
-            Nature(horizon, "Rock_3_F", new Vector3(27.5f, 0f, 29.5f + HorizonShift), 30f, 2.2f);
-            Nature(horizon, "Rock_1_E", new Vector3(1.5f, -0.1f, 30f + HorizonShift), 130f, 1.7f);
+            Nature(horizon, "Rock_3_F", new Vector3(38f, 0f, 29.8f + HorizonShift), 30f, 2.2f);
+            Nature(horizon, "Rock_1_E", new Vector3(-9.5f, -0.1f, 30f + HorizonShift), 130f, 1.7f);
 
             FishingGround("UfukAvAlani", new Vector3(6.8f, 0f, 29f), 2.6f, 3, 0.08f);
         }

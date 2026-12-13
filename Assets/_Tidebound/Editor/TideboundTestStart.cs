@@ -18,7 +18,8 @@ namespace Tidebound.EditorTools
             Restaurant,
             Shipyard,
             Island,
-            Dive
+            Dive,
+            Submarine
         }
 
         private const string Key = HarborSave.TestStartKey;
@@ -29,6 +30,7 @@ namespace Tidebound.EditorTools
         private const string ShipyardMenu = "Tidebound/Test - Tersaneden Başla";
         private const string IslandMenu = "Tidebound/Test - Ufuk Adası'ndan Başla (Akvaryum)";
         private const string DiveMenu = "Tidebound/Test - Dalış İstasyonundan Başla";
+        private const string SubMenu = "Tidebound/Test - Denizaltıdan Başla";
         private const string GoldMenu = "Tidebound/Test - 10k Altın Ekle (Play'de)";
         private const string NightMenu = "Tidebound/Test - Geceye Geç (Play'de)";
         // Restoran denemesinde mutfak boş tezgâhla başlamasın.
@@ -88,6 +90,12 @@ namespace Tidebound.EditorTools
 
         [MenuItem(DiveMenu, true)]
         private static bool ShowDive() => Show(DiveMenu, Place.Dive);
+
+        [MenuItem(SubMenu, priority = 46)]
+        private static void ToggleSub() => Toggle(Place.Submarine);
+
+        [MenuItem(SubMenu, true)]
+        private static bool ShowSub() => Show(SubMenu, Place.Submarine);
 
         [MenuItem(GoldMenu, priority = 60)]
         private static void AddGold()
@@ -151,7 +159,7 @@ namespace Tidebound.EditorTools
                 // Satın alma sesleri aynı anda çalmasın.
                 AudioListener.volume = 0f;
                 muteUntil = EditorApplication.timeSinceStartup + 1.5;
-                if (place == Place.Island || place == Place.Dive)
+                if (place == Place.Island || place == Place.Dive || place == Place.Submarine)
                 {
                     harbor.TestSkipTo(UpgradeId.ShipFunnel);
                     var journal = Object.FindFirstObjectByType<HarborJournal>();
@@ -188,7 +196,7 @@ namespace Tidebound.EditorTools
             AudioListener.volume = 1f;
 
             // Ufuk adasında gemi bitince oyuncu adanın iskelesine konur.
-            if (place == Place.Island || place == Place.Dive)
+            if (place == Place.Island || place == Place.Dive || place == Place.Submarine)
             {
                 var steamer = Object.FindFirstObjectByType<SteamerBuild>();
                 var voyage = Object.FindFirstObjectByType<ShipVoyage>();
@@ -205,7 +213,14 @@ namespace Tidebound.EditorTools
                     var aquarium = Object.FindFirstObjectByType<Aquarium>();
                     if (aquarium != null) aquarium.TestOwnDive();
                     // Dalış iskelesinin ortası, halkanın hemen gerisi.
-                    player.transform.position = new Vector3(23.5f, 0.62f, 31.4f + TideboundSceneBuilder.HorizonShift);
+                    player.transform.position = new Vector3(28.5f, 0.62f, 31.4f + TideboundSceneBuilder.HorizonShift);
+                }
+                else if (place == Place.Submarine)
+                {
+                    var aquarium = Object.FindFirstObjectByType<Aquarium>();
+                    if (aquarium != null) aquarium.TestOwnSub();
+                    // Denizaltı iskelesinin ortası, halkanın hemen gerisi.
+                    player.transform.position = new Vector3(-1.8f, 0.62f, 31.4f + TideboundSceneBuilder.HorizonShift);
                 }
 
                 var islandView = Object.FindFirstObjectByType<HarborCamera>();

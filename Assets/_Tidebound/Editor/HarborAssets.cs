@@ -202,6 +202,15 @@ namespace Tidebound.EditorTools
             return Save("Ocean", mesh);
         }
 
+        /// <summary>
+        /// Aynı içeriği yeniden yazmaz: Unity bellekte tuttuğu dosyanın üstüne yazılmasına izin vermez (Win32 1224).
+        /// </summary>
+        public static void WriteIfChanged(string path, byte[] bytes)
+        {
+            if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes)) return;
+            File.WriteAllBytes(path, bytes);
+        }
+
         // ---------------------------------------------------------------- Arayüz görselleri
 
         /// <summary>Piksel işlevi -1..1 koordinatlarında renk döndürür; kenarlar 4x4 örnekle yumuşatılır.</summary>
@@ -233,7 +242,7 @@ namespace Tidebound.EditorTools
 
             texture.SetPixels(pixels);
             texture.Apply();
-            File.WriteAllBytes(path, texture.EncodeToPNG());
+            WriteIfChanged(path, texture.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(texture);
             AssetDatabase.ImportAsset(path);
 

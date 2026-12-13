@@ -5,8 +5,8 @@ namespace Tidebound
 {
     /// <summary>
     /// Ufuk adasının iskelesinden yapılan dalış. İskele ucundaki halkada E'ye basınca ekran kararır, oyuncu çok uzakta üretilmiş su altı
-    /// bölgesine geçer ve kendisi yüzer: WASD ile ileri-geri-yan, Space ile yukarı, Shift ile aşağı. Kamera onu arkadan izler.
-    /// Fareyle nişan alıp sol tıkla zıpkın atılır; ürkek balıklardan günlükte olmayan birine isabet ederse tür günlüğe işlenir.
+    /// bölgesine geçer ve kendisi yüzer: fare bakışı döndürür, kamera arkadan izler; W baktığı yöne yüzer, S geri, A/D yan,
+    /// Space yukarı, Shift aşağı. Sol tık ekranın ortasına zıpkın atar; ürkek balıklardan günlükte olmayan birine isabet ederse tür günlüğe işlenir.
     /// Suyun üstündeki dünya dalış boyunca akmaya devam eder (ziyaretçiler biletlerini ödemeyi sürdürür).
     /// Sahnenin sis, ışık ve renkleri dalışta bu bileşen tarafından yönetilir; çıkışta gün döngüsü bunları geri alır.
     /// </summary>
@@ -28,6 +28,8 @@ namespace Tidebound
         private const float DiverScale = 0.8f;
         // Dalıcının gövdesinin kayaya en çok yaklaşabileceği mesafe (m).
         private const float DiverReach = 0.65f;
+        // Kamera dalıcının bu kadar üstüne bakar; nişan böylece dalıcının üstünde kalır.
+        private const float CameraHeight = 1.4f;
 
         private static readonly Color Shallow = new Color(0.14f, 0.58f, 0.72f);
         private static readonly Color Deep = new Color(0.025f, 0.15f, 0.30f);
@@ -64,12 +66,14 @@ namespace Tidebound
         [SerializeField] private ParticleSystem bubbles;
         [SerializeField, Min(5f)] private float radius = 38f;
         [SerializeField, Min(0.5f)] private float swimSpeed = 4.2f;
-        [SerializeField] private float cameraDistance = 7.5f;
-        [SerializeField] private float cameraPitch = 16f;
+        [SerializeField] private float cameraDistance = 6.5f;
+        [SerializeField] private float cameraPitch = 10f;
         [Header("Zıpkın")]
         [SerializeField] private Harpoon harpoon;
         [Tooltip("Dalış sürerken köşede duran kısa kontrol listesi.")]
         [SerializeField] private GameObject controls;
+        [Tooltip("Ekranın ortasındaki nişan noktası.")]
+        [SerializeField] private RectTransform crosshair;
         [Tooltip("Zıpkın tabancası: dalıcının elinde tutulur, imlecin gösterdiği yere döner.")]
         [SerializeField] private Transform gun;
         [SerializeField] private Transform muzzle;
@@ -79,6 +83,17 @@ namespace Tidebound
         [SerializeField] private Transform upperArmLeft;
         [SerializeField] private Transform lowerArmLeft;
         [SerializeField] private Transform handLeft;
+        [Header("Dalış kıyafeti")]
+        [SerializeField] private DiveOutfit outfit;
+        [SerializeField] private Transform thighRight;
+        [SerializeField] private Transform thighLeft;
+        [SerializeField] private Transform shinRight;
+        [SerializeField] private Transform footRight;
+        [SerializeField] private Transform toesRight;
+        [SerializeField] private Transform shinLeft;
+        [SerializeField] private Transform footLeft;
+        [SerializeField] private Transform toesLeft;
+        [Header("Balık ve ekran")]
         [Tooltip("Vurulan balığın üstünde kalan canını gösteren çubuk.")]
         [SerializeField] private GameObject healthBar;
         [SerializeField] private RectTransform healthFill;
@@ -94,8 +109,7 @@ namespace Tidebound
         private Vector3 velocity;
         private float yaw;
         private float tilt = 5f;
-        private Vector3 focus;
-        private Vector3 focusVelocity;
+        private ChaseLook look;
         private float bubbleIn = ReadyBubbles;
         private int shots;
         private bool tipTold;
@@ -104,6 +118,8 @@ namespace Tidebound
         private Vector3 gunAxis = new Vector3(-0.62f, -0.12f, 0.78f).normalized;
         private float aimWeight;
         private float aimUntil;
+        private float kickPhase;
+        private float kickEffort;
         private DiveFish barFish;
         private float barUntil;
 
@@ -145,6 +161,7 @@ namespace Tidebound
 
         private void Awake()
         {
+            look = new ChaseLook(FloorAt);
             zone.gameObject.SetActive(false);
             entryMarker.gameObject.SetActive(false);
             entryPrompt.SetActive(false);
@@ -157,10 +174,6 @@ namespace Tidebound
             fade.alpha = 0f;
             fade.blocksRaycasts = false;
             fade.interactable = false;
-
-            var worldCenters = new Vector3[rockCenters.Length];
-            for (int i = 0; i < worldCenters.Length; i++) worldCenters[i] = zone.TransformPoint(rockCenters[i]);
-            DiveRocks.Set(worldCenters, rockRadii);
         }
 
         private void OnDisable()
@@ -168,7 +181,9 @@ namespace Tidebound
             DiveFish.Diver = null;
             diveSound.Active = false;
             sounds.Surface = 1f;
-            if (underwater) RestoreScene();
+            if (!underwater) return;
+            look.End();
+            RestoreScene();
         }
 
         private void Update()
@@ -193,11 +208,40 @@ namespace Tidebound
         private void LateUpdate()
         {
             if (!underwater) return;
+            // Su altı arayüzü günlüğün üstünde çizilir; kitap açıkken nişangahıyla birlikte gizlenir.
+            controls.GetComponent<Canvas>().enabled = !journal.IsOpen;
             Look();
-            Follow();
+            Follow(Time.deltaTime);
             HoldGun(Time.deltaTime);
+            Kick(Time.deltaTime);
             ShowHealth();
         }
+
+        // Palet çırpışı. Su altında yürüme animasyonu oynamaz; bacaklar her karede animasyondan sonra buradan yazılır:
+        // kalçadan küçük ve sırayla vuruş, iniş vuruşunda hafif diz kırılması, ucu geriden gelen palet. Dururken yavaşlar.
+        private void Kick(float deltaTime)
+        {
+            float swimming = Mathf.Clamp01((tilt - 20f) / 50f);
+            kickEffort = Mathf.MoveTowards(kickEffort, Mathf.Clamp01(velocity.magnitude / swimSpeed), 1.6f * deltaTime);
+            kickPhase = Mathf.Repeat(kickPhase + deltaTime * Mathf.PI * 2f * Mathf.Lerp(0.45f, 1.25f, kickEffort), Mathf.PI * 2f);
+            float swing = Mathf.Lerp(5f, 16f, kickEffort);
+            Leg(thighRight, shinRight, footRight, toesRight, kickPhase, swing, swimming);
+            Leg(thighLeft, shinLeft, footLeft, toesLeft, kickPhase + Mathf.PI, swing, swimming);
+        }
+
+        // Açılar dikey aşağıdan ileriye doğrudur (model uzayında).
+        private void Leg(Transform thigh, Transform shin, Transform foot, Transform toes, float phase, float swing, float swimming)
+        {
+            float forward = Mathf.Cos(phase); // bacak öne giderken (iniş vuruşu) artı
+            float hip = swing * Mathf.Sin(phase);
+            float knee = hip - (4f + swing * 0.8f * Mathf.Max(0f, forward));
+            float toe = knee + Mathf.Lerp(5f, -32f, swimming) - swing * 0.5f * forward;
+            Turn(thigh, shin, LegDirection(hip));
+            Turn(shin, foot, LegDirection(knee));
+            Turn(foot, toes, LegDirection(toe));
+        }
+
+        private Vector3 LegDirection(float degrees) => player.Model.TransformDirection(Quaternion.Euler(-degrees, 0f, 0f) * Vector3.down);
 
         // ---------------------------------------------------------------- İskele
 
@@ -270,6 +314,11 @@ namespace Tidebound
         private void Begin()
         {
             zone.gameObject.SetActive(true);
+            // Kayalar tektir: hangi bölgeye inildiyse onunkiler yüklenir.
+            var worldCenters = new Vector3[rockCenters.Length];
+            for (int i = 0; i < worldCenters.Length; i++) worldCenters[i] = zone.TransformPoint(rockCenters[i]);
+            DiveRocks.Set(worldCenters, rockRadii);
+            DiveFish.Lit = true;
             Transform model = player.Model;
             modelParent = model.parent;
             modelPosition = model.localPosition;
@@ -290,6 +339,8 @@ namespace Tidebound
                     hidden.Add(item);
                 }
 
+            outfit.Wear(true);
+
             fogMode = RenderSettings.fogMode;
             fogStart = RenderSettings.fogStartDistance;
             fogEnd = RenderSettings.fogEndDistance;
@@ -301,8 +352,7 @@ namespace Tidebound
             tilt = 5f;
             velocity = Vector3.zero;
             diver.rotation = Quaternion.Euler(tilt, yaw, 0f);
-            focus = diver.position;
-            focusVelocity = Vector3.zero;
+            look.Begin(yaw, cameraPitch, diver.position, cameraDistance);
             DiveFish.Diver = diver;
             DiveFish.DiverSpeed = 0f;
             shots = 0;
@@ -312,9 +362,9 @@ namespace Tidebound
             plankton.Clear();
             plankton.Play();
             diveSound.Burst();
-            hud.Toast("Aim with the mouse and click to throw your harpoon. Fish are shy, so lead your shot!", 7f);
+            hud.Toast("Move the mouse to look around and W swims where you look. Click to throw your harpoon", 7f);
             Look();
-            Follow();
+            Follow(0f);
         }
 
         private void End()
@@ -326,6 +376,7 @@ namespace Tidebound
             model.localScale = modelScale;
             foreach (Renderer item in hidden) if (item != null) item.enabled = true;
             hidden.Clear();
+            outfit.Wear(false);
             player.Striding = false;
             player.Dismount(entry.position);
             RestoreScene();
@@ -333,6 +384,7 @@ namespace Tidebound
             zone.gameObject.SetActive(false);
             DiveFish.Diver = null;
             diveSound.Active = false;
+            look.End();
             cameraRig.Release();
             controls.SetActive(false);
             healthBar.SetActive(false);
@@ -354,6 +406,7 @@ namespace Tidebound
         private void Swim(float deltaTime)
         {
             deltaTime = Mathf.Min(deltaTime, 0.05f);
+            bool aiming = look.Turn(HarborPlayer.InputBlocked);
             Vector3 want = Vector3.zero;
             Keyboard keys = Keyboard.current;
             if (keys != null && !HarborPlayer.InputBlocked)
@@ -366,8 +419,10 @@ namespace Tidebound
                 if (keys.leftShiftKey.isPressed || keys.leftCtrlKey.isPressed || keys.cKey.isPressed) want.y -= 1f;
             }
 
-            Vector3 horizontal = Vector3.ClampMagnitude(new Vector3(want.x, 0f, want.z), 1f) * swimSpeed;
-            Vector3 goal = horizontal + Vector3.up * (want.y * swimSpeed * 0.7f);
+            // İleri-geri bakılan yöne (yukarı-aşağı dahil), yanlar yataydır.
+            Quaternion heading = Quaternion.Euler(0f, look.Yaw, 0f);
+            Vector3 along = look.Rotation * new Vector3(0f, 0f, want.z) + heading * new Vector3(want.x, 0f, 0f);
+            Vector3 goal = Vector3.ClampMagnitude(along, 1f) * swimSpeed + Vector3.up * (want.y * swimSpeed * 0.7f);
             // Su yumuşak karşılık verir: hızlanma ve durma ağırdır.
             float response = goal.sqrMagnitude > 0.01f ? 3.6f : 2.2f;
             velocity = Vector3.Lerp(velocity, goal, 1f - Mathf.Exp(-response * deltaTime));
@@ -398,23 +453,20 @@ namespace Tidebound
 
             float speed = velocity.magnitude;
             DiveFish.DiverSpeed = speed;
-            Vector3 flatVelocity = new Vector3(velocity.x, 0f, velocity.z);
-            if (flatVelocity.magnitude > 0.5f)
-                yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(flatVelocity.x, flatVelocity.z) * Mathf.Rad2Deg, 260f * deltaTime);
-
-            // Hareket ederken yüzüstü, dururken dik süzülür.
-            float elevation = Mathf.Atan2(velocity.y, Mathf.Max(0.01f, flatVelocity.magnitude)) * Mathf.Rad2Deg;
-            float swim = Mathf.Clamp01(speed / 2.2f);
+            // Gövde hep bakılan yöne döner; ileri (ya da yukarı-aşağı) giderken yüzüstü, geri, yana ve dururken dik süzülür.
+            yaw = Mathf.MoveTowardsAngle(yaw, look.Yaw, 360f * deltaTime);
+            float ahead = Vector3.Dot(velocity, heading * Vector3.forward);
+            float elevation = Mathf.Atan2(velocity.y, Mathf.Max(0.01f, ahead)) * Mathf.Rad2Deg;
+            float swim = ahead < -0.5f ? 0f : Mathf.Clamp01(Mathf.Max(ahead, Mathf.Abs(velocity.y)) / 2.2f);
             float tiltGoal = Mathf.Lerp(6f, Mathf.Clamp(90f - elevation, 12f, 150f), swim);
             tilt = Mathf.Lerp(tilt, tiltGoal, 1f - Mathf.Exp(-5f * deltaTime));
             float bob = Mathf.Sin(Time.time * 1.6f) * 0.06f * (1f - swim);
             diver.rotation = Quaternion.Euler(tilt, yaw, 0f);
             diver.position += Vector3.up * bob * deltaTime;
-            player.Striding = speed > 0.7f;
             diveSound.Swim(speed);
 
             Bubbles(deltaTime, speed);
-            Hunt(deltaTime);
+            Hunt(deltaTime, aiming);
             Exit();
         }
 
@@ -438,10 +490,10 @@ namespace Tidebound
 
         // ---------------------------------------------------------------- Zıpkın
 
-        private void Hunt(float deltaTime)
+        private void Hunt(float deltaTime, bool aiming)
         {
-            bool canFire = !HarborPlayer.InputBlocked;
-            harpoon.Tick(deltaTime, diver.position, muzzle, canFire, WantsSpearing);
+            harpoon.Tick(deltaTime, diver.position, muzzle, aiming, WantsSpearing);
+            crosshair.localScale = Vector3.one * (harpoon.Locked ? 1.8f : 1f);
         }
 
         // Yalnızca günlükte henüz bulunmamış türler vurulabilir; bildik balıklar rahat yüzer.
@@ -630,15 +682,6 @@ namespace Tidebound
             plankton.transform.position = diver.position;
         }
 
-        // Kamera dalıcıyı arkadan ve hafif yukarıdan izler; hareketi ağır ve süzülerek yumuşar.
-        private void Follow()
-        {
-            focus = Vector3.SmoothDamp(focus, diver.position + Vector3.up * 0.5f, ref focusVelocity, 0.28f);
-            Quaternion rotation = Quaternion.Euler(cameraPitch, 0f, 0f);
-            Vector3 position = focus - rotation * Vector3.forward * cameraDistance;
-            // Yüzeyin üstüne ya da tabanın içine girmez.
-            position.y = Mathf.Min(position.y, SurfaceY - 0.6f);
-            cameraRig.Control(position, rotation, 58f);
-        }
+        private void Follow(float deltaTime) => look.Place(cameraRig, diver.position, CameraHeight, cameraDistance, SurfaceY, deltaTime);
     }
 }

@@ -19,6 +19,12 @@ namespace Tidebound
         [SerializeField, Min(0.1f)] private float turnSeconds = 1.1f;
         [Tooltip("Kabarma hızı.")]
         [SerializeField, Min(0f)] private float bobSpeed = 1.3f;
+        [Tooltip("Açıksa yerinde süzülen canlı bu yöne (yunuslama, sapma) bakar; yüzen canlı bu sapmayla başlar.")]
+        [SerializeField] private bool posed;
+        [SerializeField] private Vector2 pose;
+        [Tooltip("Sıfır değilse canlı gidip gelmez, bu noktanın çevresinde döner (derece/saniye): çeşme havuzundakiler.")]
+        [SerializeField] private float orbitSpeed;
+        [SerializeField] private Vector3 orbitCentre;
 
         private Vector3 home;
         private float along;
@@ -34,11 +40,28 @@ namespace Tidebound
             along = Mathf.Lerp(-range.x, range.x, Random.value);
             heading = Random.value < 0.5f ? 1f : -1f;
             yaw = heading * 90f;
+            if (orbitSpeed != 0f)
+            {
+                Vector3 offset = home - orbitCentre;
+                along = Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg;
+                return;
+            }
+
+            if (!posed) return;
+            bool swims = speed >= IdleSpeed && range.x > 0.001f;
+            heading = Mathf.DeltaAngle(0f, pose.y) < 0f ? -1f : 1f;
+            yaw = swims ? heading * 90f : pose.y;
         }
 
         private void Update()
         {
             float deltaTime = Time.deltaTime;
+            if (orbitSpeed != 0f)
+            {
+                Orbit(deltaTime);
+                return;
+            }
+
             bool swimming = speed > 0f && range.x > 0.001f;
             if (swimming)
             {
@@ -77,7 +100,22 @@ namespace Tidebound
             }
 
             transform.localPosition = position;
+            if (posed && speed < IdleSpeed) pitch += pose.x;
             transform.localRotation = Quaternion.Euler(pitch, yaw + sway, roll);
+        }
+
+        // Havuzda tur: yol teğetine bakar, gövdesi kanat çırpar gibi iki yana yatar.
+        private void Orbit(float deltaTime)
+        {
+            along += orbitSpeed * deltaTime;
+            float angle = along * Mathf.Deg2Rad;
+            float radius = new Vector2(home.x - orbitCentre.x, home.z - orbitCentre.z).magnitude
+                + Mathf.Sin(Time.time * 0.6f + phase) * 0.25f;
+            float beat = Time.time * 3.2f + phase;
+            transform.localPosition = new Vector3(orbitCentre.x + Mathf.Sin(angle) * radius,
+                home.y + Mathf.Sin(Time.time * bobSpeed + phase) * range.y, orbitCentre.z + Mathf.Cos(angle) * radius);
+            transform.localRotation = Quaternion.Euler(0f, along + Mathf.Sign(orbitSpeed) * 90f + Mathf.Sin(beat) * 5f,
+                Mathf.Sin(beat + 1.2f) * 6f);
         }
     }
 }

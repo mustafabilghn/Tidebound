@@ -4,35 +4,48 @@ using UnityEngine;
 namespace Tidebound
 {
     /// <summary>
-    /// Ufuk adasındaki akvaryum. Salon bir kez satın alınır ve parça parça yükselir; sonra her tank ve her tür ayrı
-    /// satın alınır. Bir tür yalnızca günlükte bulunduysa sergilenebilir. Sergilenen her tür ziyaretçi geliri
-    /// getirir; gelir bilet masasında birikir ve oyuncu yürüyerek toplar. Oyuncu salonun içindeyken cam çatı silinir.
+    /// Ufuk adasındaki akvaryum. Yapı bir kez satın alınır ve parça parça yükselir; sonra her tür ayrı satın alınır.
+    /// İlk tanklar (0 salonla, 1-4 parayla) satın alınır; diğerleri türlerinden biri günlükte bulununca kendiliğinden
+    /// yükselir. Sergilenen her tür ziyaretçi geliri getirir; gelir kapının yanında birikir ve oyuncu yürüyerek toplar.
     /// </summary>
     [DefaultExecutionOrder(160)]
     public sealed class Aquarium : MonoBehaviour
     {
-        /// <summary>Beş tank ve havuz; her biri tek bir satın alma noktasında satılır.</summary>
-        public const int Spots = 6;
-        public const int PoolSpot = 5;
-        /// <summary>Salonun satın alma noktasının numarası (tank ve havuz noktalarından sonra).</summary>
-        public const int HallPad = 6;
+        /// <summary>Tanklar ve havuzlar; her birinin kendi satın alma noktası vardır.</summary>
+        public const int Spots = 13;
+        /// <summary>Ortadaki dev okyanus tankı: yapıyla birlikte gelir.</summary>
+        public const int OceanSpot = 5;
+        /// <summary>Akvaryumda sergilenecek yeri olmayan tür.</summary>
+        public const int NoSpot = -1;
+        /// <summary>Salonun satın alma noktasının numarası (tank noktalarından sonra).</summary>
+        public const int HallPad = Spots;
         /// <summary>Ufuk adasının iskelesindeki dalış istasyonunun satın alma noktası.</summary>
-        public const int DivePad = 7;
-        public const int Pads = 8;
+        public const int DivePad = Spots + 1;
+        /// <summary>Denizaltı alanı: iskele ve denizaltının aşamaları sırayla aynı noktadan alınır.</summary>
+        public const int SubPad = Spots + 2;
+        public const int Pads = Spots + 3;
 
         private const int Tanks = 5;
         private const int HallItem = 0;
         private const int FishItems = 5;
         private const int DiveItem = FishItems + FishSpecies.Count;
+        private const int SubItem = DiveItem + 1;
         private const float StageGap = 1.15f;
         private const float RiseSeconds = 1.0f;
-        private const float TankRiseSeconds = 0.9f;
+        private const float TankRiseSeconds = 1.1f;
         private const float PopSeconds = 0.7f;
-        private const float RoofSpeed = 2.4f;
+
+        private static readonly string[] SubNames = { "Submarine Dock", "Submarine Hull", "Glass Dome", "Engine & Lights" };
+        private static readonly string[] SubHints =
+        {
+            "A pier for your own submarine", "Build the submarine, part by part", "A round window into the deep",
+            "Finish the submarine and dive deeper"
+        };
 
         private static readonly string[] SpotNames =
         {
-            "Pier Shallows Tank", "Sea Bass Cove Tank", "Rocky Shore Tank", "Night Waters Tank", "Deep Sea Tank", "Open Sea Pool"
+            "Coral Reef Tank", "Sea Bass Cove", "Rock Pool", "Rocky Shore", "Deep Sea Abyss", "Grand Oceanarium", "Open Sea Tank",
+            "Tropical Lagoon", "Ray Touch Tank", "Coastal Pool", "Jellyfish Sanctum", "Midnight Waters", "The Trench"
         };
 
         public readonly struct Offer
@@ -70,14 +83,14 @@ namespace Tidebound
         [SerializeField] private HarborPlayer player;
         [SerializeField] private HarborCamera cameraRig;
         [Header("Salon")]
-        [Tooltip("Salonun evreleri, yapım sırasıyla: salon, donanım, ilk tank, çatı. Her evre bir öncekinin sonunda başlar.")]
+        [Tooltip("Yapım evreleri sırasıyla: döşeme ve duvarlar, eşyalar, okyanus tankı, ilk tank.")]
         [SerializeField] private Transform[] stages = new Transform[0];
         [Tooltip("Her evrenin tek meshi; parçaları sırayla gelip yerine oturur.")]
         [SerializeField] private MeshFilter[] stageModels = new MeshFilter[0];
         [SerializeField] private int[] shellEnds = new int[0];
         [SerializeField] private int[] furnishEnds = new int[0];
+        [SerializeField] private int[] oceanEnds = new int[0];
         [SerializeField] private int[] tankEnds = new int[0];
-        [SerializeField] private int[] roofEnds = new int[0];
         [Tooltip("Parçaların düştüğü yükseklik ve her evrenin süresi (saniye).")]
         [SerializeField] private float[] stageDrops = new float[0];
         [SerializeField] private float[] stageSeconds = new float[0];
@@ -85,53 +98,46 @@ namespace Tidebound
         [SerializeField] private AquariumVisitors visitors;
         [Header("Hazine")]
         [SerializeField] private TreasureDig dig;
-        [Header("Havuz")]
-        [Tooltip("Havuz: bu turler gunlukte bulununca yukselir.")]
-        [SerializeField] private Transform pool;
         [SerializeField] private WalkArea walkArea;
-        [Tooltip("Salonla gelen engeller (saksilar, palmiyeler, ciceklik): x, y, z ve yaricap.")]
-        [SerializeField] private Vector4[] hallBlockers = new Vector4[0];
-        [Tooltip("Taşınabilir eşyaların (banklar, saksılar, fıçılar) engel noktaları: salon kurulurken bu noktaların o anki yerinde engel konur. Eşyayı taşırsan engeli de beraber gider.")]
-        [SerializeField] private Transform[] blockerPoints = new Transform[0];
-        [SerializeField] private float[] blockerRadii = new float[0];
         [SerializeField] private GameObject ticketPile;
+        [Tooltip("Ortadaki çeşmenin akan suyu: yapım bitince açılır.")]
+        [SerializeField] private GameObject fountain;
         [SerializeField] private Transform ticketTarget;
         [SerializeField] private Transform[] padTargets = new Transform[Pads];
         [Tooltip("Dalış istasyonunun iskele ucundaki halkası: ok oraya gösterir.")]
         [SerializeField] private Transform diveTarget;
         [Tooltip("Dalış istasyonu alınınca iskelede beliren donanım.")]
         [SerializeField] private Transform diveGear;
+        [Header("Denizaltı")]
+        [SerializeField] private SubmarineYard yard;
+        [Tooltip("Denizaltı iskelesindeki binme halkası: ok oraya gösterir.")]
+        [SerializeField] private Transform subTarget;
         [Header("Tanklar ve türler")]
-        [Tooltip("1-4. tanklar; 0. tank salonla gelir ve burada boştur.")]
-        [SerializeField] private Transform[] tanks = new Transform[Tanks];
+        [Tooltip("Her noktanın tankı; 0. tank ve okyanus aynı zamanda yapım evresidir.")]
+        [SerializeField] private Transform[] tanks = new Transform[Spots];
+        [Tooltip("Her türün kökü; altındaki her çocuk o türden bir canlıdır.")]
         [SerializeField] private Transform[] fish = new Transform[FishSpecies.Count];
-        [Header("Çatı")]
-        [SerializeField] private Renderer[] roof = new Renderer[0];
-        [Tooltip("Salonun yerdeki merkezi ve içindeki yarım genişlik ile derinlik: oyuncu burada oldukça çatı görünmez.")]
+        [Tooltip("Akvaryumun yerdeki merkezi ve yarım genişlik ile derinliği: oyuncu buradayken kamera içeri görünümüne geçer.")]
         [SerializeField] private Vector3 hallCenter;
-        [SerializeField] private Vector2 hallHalf = new Vector2(9.9f, 7.3f);
+        [SerializeField] private Vector2 hallHalf = new Vector2(29.8f, 26.4f);
 
         private bool hall;
         private bool built;
         private bool restoring;
-        private bool poolBuilt;
-        private bool poolChecked;
+        private bool spotsChecked;
         private bool diveOwned;
+        private int subStage;
         private readonly bool[] tankOwned = new bool[Tanks];
+        private readonly bool[] open = new bool[Spots];
         private readonly bool[] shown = new bool[FishSpecies.Count];
         private readonly List<Riser> risers = new List<Riser>();
         private readonly float[] pop = new float[FishSpecies.Count];
         private PieceAssembly assembly;
         private int stageNow;
         private float stagePause;
-        private Vector3[] fishScale;
         private bool building;
         private float arrivals;
-        private float pending;
-        private float roofAlpha = 1f;
-        private Material[] roofMaterials = new Material[0];
-        private Color[] roofColors = new Color[0];
-        private float poolTimer;
+        private float spotTimer;
 
         /// <summary>Alım, yapım ya da tamamlanma olunca (kayıt için).</summary>
         public event System.Action Changed;
@@ -139,17 +145,51 @@ namespace Tidebound
         public bool HallOwned => hall;
         public bool Built => built;
         public bool DiveOwned => diveOwned;
+        /// <summary>Denizaltının bütün parçaları alındı ve yerine oturdu.</summary>
+        public bool SubReady => subStage >= SubmarineYard.Stages && yard.Settled;
         /// <summary>Dakikada gelen bilet altını.</summary>
         public float IncomePerMinute { get; private set; }
         /// <summary>Dakikada gelen ziyaretçi sayısı.</summary>
         public float VisitorsPerMinute { get; private set; }
 
-        /// <summary>Türün gösterileceği tank ya da havuz: 0-4 tank, 5 havuz.</summary>
+        /// <summary>Türün gösterileceği tank ya da havuz.</summary>
         public static int SpotOf(int slot)
         {
+            switch ((SpeciesId)slot)
+            {
+                case SpeciesId.Shark:
+                case SpeciesId.SpermWhale:
+                case SpeciesId.Hammerhead:
+                case SpeciesId.Sunfish:
+                case SpeciesId.Oarfish:
+                case SpeciesId.Coelacanth:
+                case SpeciesId.Swordfish:
+                case SpeciesId.Tuna:
+                case SpeciesId.Dolphin: return OceanSpot;
+                case SpeciesId.Barracuda:
+                case SpeciesId.MahiMahi: return 6;
+                case SpeciesId.Lionfish:
+                case SpeciesId.Moray: return 7;
+                case SpeciesId.Ray: return 8;
+                case SpeciesId.SeaTurtle: return 9;
+                case SpeciesId.GlowJelly:
+                case SpeciesId.MoonJelly: return 10;
+                case SpeciesId.Anglerfish:
+                case SpeciesId.Viperfish:
+                case SpeciesId.VampireSquid:
+                case SpeciesId.Barreleye: return 11;
+                case SpeciesId.GoblinShark:
+                case SpeciesId.FrilledShark:
+                case SpeciesId.GulperEel:
+                case SpeciesId.Nautilus: return 12;
+                case SpeciesId.Squid:
+                case SpeciesId.GiantSquid:
+                case SpeciesId.Octopus: return 3;
+            }
+
+            // İlk üç günlük sayfası kendi tankında; derin dibin canlıları Deep Sea Abyss'te.
             int page = FishSpecies.PageOf(slot);
-            if (page < 4) return page;
-            return slot == (int)SpeciesId.Anglerfish ? 4 : PoolSpot;
+            return page < 3 ? page : page >= FishSpecies.FirstDeepPage ? 4 : NoSpot;
         }
 
         private HarborConfig Config => harbor.Config;
@@ -158,31 +198,12 @@ namespace Tidebound
         {
             visitors.Paid += PayTicket;
             foreach (Transform stage in stages) stage.gameObject.SetActive(false);
-
-            fishScale = new Vector3[fish.Length];
-            for (int i = 0; i < fish.Length; i++)
-            {
-                fishScale[i] = fish[i].localScale;
-                fish[i].gameObject.SetActive(false);
-            }
-
-            for (int t = 1; t < tanks.Length; t++) tanks[t].gameObject.SetActive(false);
+            foreach (Transform tank in tanks) tank.gameObject.SetActive(false);
+            for (int i = 0; i < fish.Length; i++) fish[i].gameObject.SetActive(false);
             ticketPile.SetActive(false);
+            fountain.SetActive(false);
             if (diveGear != null) diveGear.gameObject.SetActive(false);
             dig.Finished += OnTreasure;
-            pool.gameObject.SetActive(false);
-
-            var materials = new List<Material>();
-            var colors = new List<Color>();
-            foreach (Renderer renderer in roof)
-                foreach (Material material in renderer.materials)
-                {
-                    materials.Add(material);
-                    colors.Add(material.GetColor("_BaseColor"));
-                }
-
-            roofMaterials = materials.ToArray();
-            roofColors = colors.ToArray();
         }
 
         // ---------------------------------------------------------------- Satın alma
@@ -191,6 +212,7 @@ namespace Tidebound
         {
             if (item == HallItem) return HallPad;
             if (item == DiveItem) return DivePad;
+            if (item >= SubItem) return SubPad;
             if (item < FishItems) return item;
             return SpotOf(item - FishItems);
         }
@@ -203,10 +225,19 @@ namespace Tidebound
             if (!built) return Offer.None;
             if (pad == DivePad)
                 return diveOwned ? Offer.None : new Offer(DiveItem, "Dive Station", "Dive gear and a harpoon to find new species", Config.diveStationPrice);
-            if (pad == PoolSpot && !poolBuilt) return Offer.None;
+            if (pad == SubPad)
+            {
+                if (!diveOwned || subStage >= SubmarineYard.Stages) return Offer.None;
+                int cost = subStage == 0 ? Config.submarineDockPrice
+                    : subStage == 1 ? Config.submarineHullPrice
+                    : subStage == 2 ? Config.submarineDomePrice
+                    : Config.submarineEnginePrice;
+                return new Offer(SubItem + subStage, SubNames[subStage], SubHints[subStage], cost);
+            }
 
             if (pad > 0 && pad < Tanks && !tankOwned[pad])
                 return new Offer(pad, SpotNames[pad], "A new tank for new species", Config.aquariumTankPrices[pad]);
+            if (!open[pad]) return Offer.None;
 
             for (int slot = 0; slot < FishSpecies.Count; slot++)
             {
@@ -235,16 +266,24 @@ namespace Tidebound
                 diveOwned = true;
                 ShowDiveGear(true);
             }
+            else if (item >= SubItem)
+            {
+                subStage = item - SubItem + 1;
+                yard.Show(subStage, true);
+            }
             else if (item < FishItems)
             {
                 tankOwned[item] = true;
-                Rise(tanks[item], new Vector3(0f, -3f, 0f), TankRiseSeconds);
+                open[item] = true;
+                Rise(tanks[item], new Vector3(0f, -4f, 0f), TankRiseSeconds);
             }
             else
             {
                 int slot = item - FishItems;
                 shown[slot] = true;
                 Show(slot, true);
+                // Dev tanktaki canlılar uzakta ve yüksektedir: kamera bir an onlara bakar.
+                if (SpotOf(slot) == OceanSpot) cameraRig.Peek(FishAt(slot), 2f, 1.4f);
             }
 
             sounds.PlayPurchase();
@@ -263,22 +302,19 @@ namespace Tidebound
             cameraRig.Peek(hallCenter + Vector3.up, 0.6f, 1.5f);
         }
 
-        // Salon alinca duvarlar ve esyalar yurume alanina girer; once ada bos ve serbesttir.
-        private void OpenHallWalking()
-        {
-            walkArea.HallOpen = true;
-            foreach (Vector4 b in hallBlockers) walkArea.AddBlocker(new Vector3(b.x, b.y, b.z), b.w);
-            for (int i = 0; i < blockerPoints.Length && i < blockerRadii.Length; i++)
-                if (blockerPoints[i] != null) walkArea.AddBlocker(blockerPoints[i].position, blockerRadii[i]);
-        }
+        // Yapı alınınca duvarlar, tanklar ve döşemeler yürüme alanına girer; önce ada boş ve serbesttir.
+        private void OpenHallWalking() => walkArea.HallOpen = true;
 
         private void FinishBuild()
         {
             building = false;
             built = true;
             tankOwned[0] = true;
+            open[0] = true;
+            open[OceanSpot] = true;
             if (!restoring) arrivals = 0.7f;
             ticketPile.SetActive(true);
+            fountain.SetActive(true);
             shown[0] = true;
             Show(0, !restoring);
             if (!restoring) Changed?.Invoke();
@@ -303,15 +339,22 @@ namespace Tidebound
             cameraRig.Peek(diveGear.position, 2.2f, 1.2f);
         }
 
+        private Vector3 FishAt(int slot) => fish[slot].childCount > 0 ? fish[slot].GetChild(0).position : fish[slot].position;
+
         // Tür tankta görünür; yeni alındıysa büyüyerek belirir.
         private void Show(int slot, bool animate)
         {
             fish[slot].gameObject.SetActive(true);
             pop[slot] = animate ? 0.0001f : 0f;
-            fish[slot].localScale = animate ? Vector3.zero : fishScale[slot];
+            Scale(slot, animate ? 0f : 1f);
             if (!animate) return;
-            effects.Sparkle(fish[slot].position, 24);
+            foreach (Transform one in fish[slot]) effects.Sparkle(one.position, 16);
             sounds.PlayCoins();
+        }
+
+        private void Scale(int slot, float scale)
+        {
+            foreach (Transform one in fish[slot]) one.localScale = Vector3.one * scale;
         }
 
         // ---------------------------------------------------------------- Kayıt
@@ -327,6 +370,7 @@ namespace Tidebound
             for (int slot = 1; slot < FishSpecies.Count; slot++)
                 if (shown[slot]) data.aquarium.Add("Fish:" + (SpeciesId)slot);
             if (diveOwned) data.aquarium.Add("Dive");
+            for (int stage = 1; stage <= subStage; stage++) data.aquarium.Add("Sub" + stage);
         }
 
 #if UNITY_EDITOR
@@ -337,6 +381,17 @@ namespace Tidebound
             var data = new SaveData();
             data.aquarium.Add("Hall");
             data.aquarium.Add("Dive");
+            Restore(data);
+        }
+
+        /// <summary>Yalnızca editörde, deneme için: dalış istasyonuyla birlikte denizaltı da hazır gelir.</summary>
+        public void TestOwnSub()
+        {
+            if (hall) return;
+            var data = new SaveData();
+            data.aquarium.Add("Hall");
+            data.aquarium.Add("Dive");
+            for (int stage = 1; stage <= SubmarineYard.Stages; stage++) data.aquarium.Add("Sub" + stage);
             Restore(data);
         }
 #endif
@@ -358,6 +413,7 @@ namespace Tidebound
             {
                 if (!data.aquarium.Contains("Tank" + t)) continue;
                 tankOwned[t] = true;
+                open[t] = true;
                 tanks[t].gameObject.SetActive(true);
             }
 
@@ -374,6 +430,9 @@ namespace Tidebound
                 ShowDiveGear(false);
             }
 
+            while (subStage < SubmarineYard.Stages && data.aquarium.Contains("Sub" + (subStage + 1)))
+                yard.Show(++subStage, false);
+
             FinishBuild();
             restoring = false;
         }
@@ -386,7 +445,11 @@ namespace Tidebound
             if (building) Construct(deltaTime);
             Animate(deltaTime);
 
-            if (!built) return;
+            if (!built)
+            {
+                if (building) cameraRig.SetInHall(true);
+                return;
+            }
 
             IncomePerMinute = Config.aquariumBaseIncome;
             for (int slot = 0; slot < FishSpecies.Count; slot++)
@@ -403,24 +466,32 @@ namespace Tidebound
             if (arrivals >= 1f)
             {
                 arrivals -= 1f;
-                if (!visitors.Send(ticket, tankOwned)) PayTicket(ticket);
+                if (!visitors.Send(ticket, open)) PayTicket(ticket);
             }
 
-            Fade(deltaTime);
-            poolTimer -= deltaTime;
-            if (poolTimer <= 0f)
+            cameraRig.SetInHall(Inside());
+            spotTimer -= deltaTime;
+            if (spotTimer <= 0f)
             {
-                poolTimer = 0.5f;
-                CheckPool();
-                }
+                spotTimer = 0.5f;
+                CheckSpots();
+            }
+        }
+
+        private bool Inside()
+        {
+            Vector3 at = player.transform.position - hallCenter;
+            return Mathf.Abs(at.x) < hallHalf.x && Mathf.Abs(at.z) < hallHalf.y;
         }
 
         // Evreler sırayla kurulur: her evrede parçalar teker teker yukarıdan düşüp yerine oturur.
         private void Construct(float deltaTime)
         {
-            // Kamera yapılan evreye bakar: salon ortada, donanım önde, tank arkada, çatı yukarıda.
-            Vector3[] looks = { new Vector3(0f, 1f, 0f), new Vector3(0f, 1f, -4f), new Vector3(0f, 1.5f, 0.5f), new Vector3(0f, 4f, 0f) };
-            cameraRig.Peek(hallCenter + looks[Mathf.Clamp(stageNow, 0, 3)], 0.6f, stageNow == 3 ? 1.35f : 1.2f);
+            // Kamera yapılan evreye bakar: önce bütün yapı, sonra meydan, okyanus tankı ve ilk tank.
+            Vector3[] looks = { new Vector3(0f, 2f, -3f), new Vector3(0f, 2f, -10f), new Vector3(0f, 7f, 12f), new Vector3(-20f, 3f, -4f) };
+            float[] back = { 2.3f, 1.7f, 1.5f, 1.2f };
+            int look = Mathf.Clamp(stageNow, 0, 3);
+            cameraRig.Peek(hallCenter + looks[look], 0.6f, back[look]);
             if (assembly == null)
             {
                 stagePause -= deltaTime;
@@ -434,7 +505,7 @@ namespace Tidebound
                 }
 
                 stages[stageNow].gameObject.SetActive(true);
-                int[] ends = stageNow == 0 ? shellEnds : stageNow == 1 ? furnishEnds : stageNow == 2 ? tankEnds : roofEnds;
+                int[] ends = stageNow == 0 ? shellEnds : stageNow == 1 ? furnishEnds : stageNow == 2 ? oceanEnds : tankEnds;
                 assembly = new PieceAssembly(stageModels[stageNow], ends, stageDrops[stageNow], stageSeconds[stageNow]);
             }
 
@@ -444,7 +515,7 @@ namespace Tidebound
         }
 
         // Bir parça yerine oturdu: gemideki gibi tok bir "tak"; evre ilerledikçe tizleşir, büyük parçalar daha kalın çıkar.
-        // Ziyaretçi bileti ödedi: altın kulübenin yanındaki yığına düşer (yığın dolduysa üstü boşa gider).
+        // Ziyaretçi bileti ödedi: altın kapının yanındaki yığına düşer (yığın dolduysa üstü boşa gider).
         private void PayTicket(int gold)
         {
             int room = Mathf.Max(0, Mathf.RoundToInt(IncomePerMinute * Config.aquariumPileMinutes) - harbor.MoneyOf(FishKind.Tickets));
@@ -475,28 +546,9 @@ namespace Tidebound
                 pop[slot] += deltaTime / PopSeconds;
                 float u = Mathf.Clamp01(pop[slot]);
                 float scale = Mathf.Sin(u * Mathf.PI * 0.5f) + Mathf.Sin(u * Mathf.PI) * 0.25f;
-                fish[slot].localScale = fishScale[slot] * scale;
+                Scale(slot, scale);
                 if (pop[slot] >= 1f) pop[slot] = 0f;
             }
-        }
-
-        // Oyuncu salonun içindeyken cam çatı silinir, dışarı çıkınca geri gelir.
-        private void Fade(float deltaTime)
-        {
-            Vector3 at = player.transform.position - hallCenter;
-            bool inside = Mathf.Abs(at.x) < hallHalf.x && Mathf.Abs(at.z) < hallHalf.y;
-            cameraRig.SetInHall(inside);
-            roofAlpha = Mathf.MoveTowards(roofAlpha, inside ? 0f : 1f, deltaTime * RoofSpeed);
-            for (int i = 0; i < roofMaterials.Length; i++)
-            {
-                Color color = roofColors[i];
-                color.a *= roofAlpha;
-                roofMaterials[i].SetColor("_BaseColor", color);
-            }
-
-            bool visible = roofAlpha > 0.01f;
-            foreach (Renderer renderer in roof)
-                if (renderer.enabled != visible) renderer.enabled = visible;
         }
 
         private void OnTreasure()
@@ -505,54 +557,45 @@ namespace Tidebound
             Changed?.Invoke();
         }
 
-        // ---------------------------------------------------------------- Havuz
+        // ---------------------------------------------------------------- Kendiliğinden gelen tanklar
 
-        // Havuz, buyuk turlerden biri gunlukte bulununca yukselir (turleri acik denizden yakalanir).
-        private bool PoolDiscovered()
+        private bool Found(int spot)
         {
             for (int slot = 0; slot < FishSpecies.Count; slot++)
-                if (SpotOf(slot) == PoolSpot && journal.IsDiscovered(slot)) return true;
+                if (SpotOf(slot) == spot && (shown[slot] || journal.IsDiscovered(slot))) return true;
             return false;
         }
 
-        private void CheckPool()
+        // Parayla alınmayan tanklar, türlerinden biri günlükte bulununca yükselir.
+        private void CheckSpots()
         {
-            bool found = PoolDiscovered();
-            if (!poolChecked)
+            // Kayıt yüklenirken tanklar animasyonsuz gelir.
+            if (!spotsChecked && Time.timeSinceLevelLoad < 1.5f) return;
+            bool animate = spotsChecked;
+            spotsChecked = true;
+            bool inside = Inside();
+            for (int spot = Tanks; spot < Spots; spot++)
             {
-                // Kayit yuklenirken havuz animasyonsuz gelir.
-                if (Time.timeSinceLevelLoad < 1.5f) return;
-                poolChecked = true;
-                if (found) ShowPool(false);
-                return;
-            }
+                if (open[spot] || !Found(spot)) continue;
+                open[spot] = true;
+                if (!animate)
+                {
+                    tanks[spot].gameObject.SetActive(true);
+                    continue;
+                }
 
-            if (found && !poolBuilt) ShowPool(true);
-        }
-
-        private void ShowPool(bool animate)
-        {
-            poolBuilt = true;
-            walkArea.PoolOpen = true;
-            if (animate)
-            {
-                Rise(pool, new Vector3(0f, -7f, 0f), 1.8f);
-                cameraRig.Peek(hallCenter + Vector3.up, 6f, 1.4f);
+                Rise(tanks[spot], new Vector3(0f, -4f, 0f), TankRiseSeconds * 1.6f);
                 sounds.PlayPurchase();
+                if (inside && padTargets[spot] != null) cameraRig.Peek(padTargets[spot].position + Vector3.down * 2.5f, 2.2f, 1.1f);
             }
-            else
-            {
-                pool.gameObject.SetActive(true);
-            }
-
         }
 
         // ---------------------------------------------------------------- Yol gösterme
 
-        // Açık deniz türlerinden (denizaltı gelince derin deniz de eklenir) günlükte henüz bulunmamış var mı.
-        private bool UndiscoveredDiveSpecies()
+        // Günlüğün bir sayfasında (4 açık deniz, 5-7 derin deniz) henüz bulunmamış tür var mı.
+        private bool Undiscovered(int page)
         {
-            for (int slot = FishSpecies.PageStart(4); slot < FishSpecies.PageStart(4) + FishSpecies.PageSize(4); slot++)
+            for (int slot = FishSpecies.PageStart(page); slot < FishSpecies.PageStart(page) + FishSpecies.PageSize(page); slot++)
                 if (!journal.IsDiscovered(slot)) return true;
             return false;
         }
@@ -612,7 +655,15 @@ namespace Tidebound
             int pile = harbor.MoneyOf(FishKind.Tickets);
             if (!best.Valid)
             {
-                if (diveOwned && UndiscoveredDiveSpecies())
+                if (SubReady && (Undiscovered(5) || Undiscovered(6) || Undiscovered(7)))
+                {
+                    key = "aq-sub";
+                    goal = pile > 0 ? "Collect the tickets, then take the submarine down" : "Next: Take the submarine down to the deep sea";
+                    target = pile > 0 ? ticketTarget : subTarget;
+                    return;
+                }
+
+                if (diveOwned && Undiscovered(4))
                 {
                     key = "aq-dive";
                     goal = pile > 0 ? "Collect the tickets, then dive for new species" : "Next: Dive off the pier to find new species";
@@ -622,7 +673,7 @@ namespace Tidebound
 
                 key = "aq-open";
                 goal = $"The aquarium is open  (about {GoldText.Short(Mathf.RoundToInt(IncomePerMinute))} Gold per minute)";
-                hint = pile > 0 ? "Collect the tickets at the booth" : "Catch new fish to find new species, then show them here";
+                hint = pile > 0 ? "Collect the tickets by the gate" : "Catch new fish to find new species, then show them here";
                 target = pile > 0 ? ticketTarget : null;
                 return;
             }
@@ -637,7 +688,7 @@ namespace Tidebound
             else
             {
                 target = pile > 0 ? ticketTarget : null;
-                hint = pile > 0 ? "Visitors left tickets! Walk over the gold at the booth to collect" : "Visitors are on their way. Their tickets pile up at the booth";
+                hint = pile > 0 ? "Visitors left tickets! Walk over the gold by the gate to collect" : "Visitors are on their way. Their tickets pile up by the gate";
             }
         }
     }

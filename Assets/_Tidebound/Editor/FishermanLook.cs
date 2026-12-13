@@ -286,8 +286,17 @@ namespace Tidebound.EditorTools
         private static Vector2 PaletteUv(Slot slot, float height) =>
             new Vector2(((int)slot + 0.5f) / Columns, Mathf.Clamp(height, 0.02f, 0.98f));
 
-        /// <summary>Her renk için alttan üste hafif açılan bir sütun.</summary>
         private static Material PaletteMaterial(string path, string materialName, Color boots)
+        {
+            var colors = (Color[])Colors.Clone();
+            colors[(int)Slot.Boots] = boots;
+            return PaletteMaterial(path, materialName, colors);
+        }
+
+        /// <summary>
+        /// Her renk için alttan üste hafif açılan bir sütun. İlk sütun tendir (özgün dokudan), diziye yazılan rengi kullanılmaz.
+        /// </summary>
+        internal static Material PaletteMaterial(string path, string materialName, Color[] colors)
         {
             var source = new Texture2D(2, 2);
             source.LoadImage(File.ReadAllBytes(SourceTexture));
@@ -298,15 +307,14 @@ namespace Tidebound.EditorTools
             {
                 float height = (y + 0.5f) / palette.height;
                 Color color = column == (int)Slot.Skin ? source.GetPixelBilinear(0.5f / 8f, 0.75f + height / 4f)
-                    : column == (int)Slot.Boots ? boots * Mathf.Lerp(0.80f, 1.12f, height)
-                    : column < Colors.Length ? Colors[column] * Mathf.Lerp(0.80f, 1.12f, height)
+                    : column < colors.Length ? colors[column] * Mathf.Lerp(0.80f, 1.12f, height)
                     : Color.black;
                 color.a = 1f;
                 for (int x = 0; x < width; x++) palette.SetPixel(column * width + x, y, color);
             }
 
             HarborAssets.EnsureFolder(HarborAssets.Root + "/Textures");
-            File.WriteAllBytes(path, palette.EncodeToPNG());
+            HarborAssets.WriteIfChanged(path, palette.EncodeToPNG());
             Object.DestroyImmediate(source);
             Object.DestroyImmediate(palette);
             AssetDatabase.ImportAsset(path);

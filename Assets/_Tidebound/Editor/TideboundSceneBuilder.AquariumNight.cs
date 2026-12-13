@@ -8,7 +8,7 @@ namespace Tidebound.EditorTools
 {
     /// <summary>
     /// Akvaryumun gece ışıkları (içten aydınlanan turkuaz tanklar, sıcak ampul dizileri ve fenerler, merdiven şeritleri,
-    /// mercan ışıltısı) ve salondan görünen gece göğü: ay, yıldızlar ve suda yakamoz. Işıkların hepsi toplamalı lekelerdir;
+    /// mercan ışıltısı) ve akvaryumdan görünen gece göğü: ay, yıldızlar ve suda yakamoz. Işıkların hepsi toplamalı lekelerdir;
     /// gerçek ışık yoktur, gündüz görünmezler. Her tankın ışığı tankın, havuzunki havuzun altındadır: alınmadan yanmaz.
     /// </summary>
     public sealed partial class TideboundSceneBuilder
@@ -110,56 +110,16 @@ namespace Tidebound.EditorTools
             set.Soft.Pool(spill + Vector3.up * 0.004f, w * 0.8f, 1.5f, Aqua * 0.24f);
         }
 
-        /// <summary>Büyük havuz (havuz evresinin yerel ekseninde): üç bölmeli ışık, tavan ledleri.</summary>
-        private void PoolGlow(Transform pool)
-        {
-            AquariumNightMaterials();
-            var set = new NightSet();
-            const float px = AquariumArt.PX, pz = AquariumArt.PZ;
-            float y0 = AquariumArt.SY, top = AquariumArt.SY + AquariumArt.PH;
-            float front = -pz - 0.07f;
-            Color wash = Color.Lerp(Aqua, Color.white, 0.35f);
-
-            NightSet.Upright(set.Lift, -px, px, y0, top, front, wash * 1.45f);
-            NightSet.Upright(set.Water, -px, px, y0, top, front - 0.01f, new Color(0.0f, 0.07f, 0.12f));
-            NightSet.Upright(set.Water, -px, px, y0, top, pz + 0.02f, new Color(0.01f, 0.18f, 0.28f));
-            NightSet.Flat(set.Water, -px, px, -pz, pz, top + 0.02f, Aqua * 0.2f);
-
-            var lid = new Color(0.72f, 1f, 1f);
-            set.Strip(-px, px, top + 0.02f, front, 0.08f, lid * 1.4f);
-            set.Strip(-px, px, top + 0.02f, pz, 0.07f, lid);
-            set.Strip(-px, px, y0 + 0.02f, front, 0.05f, Aqua);
-            foreach (float x in new[] { -4.6f, 0f, 4.6f })
-            {
-                set.Halo.Halo(new Vector3(x, top - 0.8f, front), 3.1f, Aqua * 0.17f, 0.8f);
-                var spill = new Vector3(x, AquariumArt.FL + 0.025f, front - 0.9f);
-                set.Ground.Pool(spill, 3.4f, 1.6f, wash * 0.8f);
-                set.Soft.Pool(spill + Vector3.up * 0.004f, 3f, 1.3f, Aqua * 0.2f);
-            }
-
-            PlaceNight("AkvaryumHavuzIsik", pool, set);
-        }
-
-        /// <summary>0. tank salonla gelir, diğerleri alınınca: her birinin ışığı kendi kökündedir.</summary>
-        private void TankLights(Transform[] tankRoots)
-        {
-            AquariumNightMaterials();
-            for (int i = 0; i < tankRoots.Length; i++)
-            {
-                var set = new NightSet();
-                TankGlow(set, Vector3.zero, AquariumArt.TankW, AquariumArt.TankH, AquariumArt.TankD, -AquariumArt.Plinth + 0.02f);
-                PlaceNight("AkvaryumTankIsik" + i, tankRoots[i], set);
-            }
-        }
-
-        /// <summary>Salonla gelen ışıklar: köşe tankları, ampul dizileri, fenerler, merdivenler, mercanlar (salon ekseninde).</summary>
-        private void HallLights(Transform furnishings)
+        /// <summary>
+        /// Akvaryumun gece ışıkları: her tank içten parlar (ışığı kendi kökündedir), yapıyla gelenler fenerler, duvar
+        /// lambaları, ampul dizisi ve fıskiyedir.
+        /// </summary>
+        private void GrandLights(Transform shell, Transform[] tanks, AquariumArt art, Dictionary<string, Bounds> bounds)
         {
             AquariumNightMaterials();
             var set = new NightSet();
             var kit = new MeshKit();
-            const float fl = AquariumArt.FL, hx = AquariumArt.HX, hz = AquariumArt.HZ;
-            const float deck = AquariumArt.FL + AquariumArt.DeckH;
+            const float fl = AquariumArt.FL, f = AquariumArt.F;
             Material bulb = bulbs[0];
             var core = new Color(1f, 0.9f, 0.62f);
 
@@ -169,7 +129,6 @@ namespace Tidebound.EditorTools
                 set.Halo.Halo(at, radius * 0.34f, core * 0.9f, 0.3f);
             }
 
-            // Ampul dizisi: iki nokta arasında sarkar, hepsi sıcak sarı.
             void Lights(Vector3 from, Vector3 to, float sag)
             {
                 int count = Mathf.Max(2, Mathf.RoundToInt(Vector3.Distance(from, to) / 0.62f));
@@ -184,105 +143,72 @@ namespace Tidebound.EditorTools
             }
 
             // Fener: ahşap kapak, ışıklı cam, sıcak hale ve altına vuran ışık.
-            void Lantern(Vector3 at, float floorY, float pool = 2.8f)
+            void Lantern(Vector3 at, float floorY, float pool = 3f)
             {
                 kit.Box(bulb, at, new Vector3(0.25f, 0.32f, 0.25f));
                 kit.Box(p.WoodDark, at + Vector3.up * 0.2f, new Vector3(0.36f, 0.08f, 0.36f));
                 kit.Box(p.WoodDark, at + Vector3.down * 0.19f, new Vector3(0.3f, 0.06f, 0.3f));
-                foreach (float x in new[] { -0.125f, 0.125f })
-                foreach (float z in new[] { -0.125f, 0.125f })
-                    kit.Box(p.WoodDark, at + new Vector3(x, 0f, z), new Vector3(0.035f, 0.34f, 0.035f));
                 set.Halo.Halo(at, 1.15f, Warm * 0.55f, 0.6f);
                 set.Halo.Halo(at, 0.4f, core * 0.85f, 0.7f);
                 var below = new Vector3(at.x, floorY, at.z);
                 set.Ground.Pool(below, pool, pool, WarmPool);
-                set.Ground.Pool(below + Vector3.up * 0.002f, pool * 0.65f, pool * 0.65f, new Color(1f, 0.72f, 0.4f));
                 set.Soft.Pool(below + Vector3.up * 0.004f, pool * 0.6f, pool * 0.6f, Warm * 0.2f);
             }
 
-            // Ön duvar boyunca diziler (kapı açıklığı boş) ve direklerde fenerler.
-            float[] front = { 1.7f, 3.4f, 6.8f, 10.2f, 13.6f };
             foreach (float sx in new[] { -1f, 1f })
             {
-                for (int i = 0; i + 1 < front.Length; i++)
-                    Lights(new Vector3(sx * front[i], fl + 2.55f, -hz + 0.08f), new Vector3(sx * front[i + 1], fl + 2.55f, -hz + 0.08f), 0.32f);
-                Lantern(new Vector3(sx * 6.8f, fl + 1.9f, -hz + 0.18f), fl + 0.02f);
-                Lantern(new Vector3(sx * 13.45f, fl + 1.9f, -hz + 0.18f), fl + 0.02f);
-
-                // Yan duvarlar: ortada bir direk, köşelerden ona diziler.
-                float x = sx * (hx - 0.3f);
-                var middle = new Vector3(x, fl + 3.1f, -0.6f);
-                kit.Beam(p.WoodDark, new Vector3(x, fl, -0.6f), middle, 0.14f);
-                Lantern(middle + Vector3.up * 0.2f, fl + 0.02f);
-                Lights(new Vector3(x, fl + 3.35f, -hz), middle, 0.5f);
-                Lights(middle, new Vector3(x, fl + 3.5f, hz - 0.1f), 0.55f);
-                Lantern(new Vector3(sx * (hx - 0.55f), fl + 2.55f, hz - 0.2f), deck + 0.02f);
-
-                // Köşe tankı: içten aydınlanır, önüne dizi asılır.
-                Vector2 corner = AquariumArt.CornerTanks[sx < 0f ? 0 : 1];
-                TankGlow(set, new Vector3(corner.x, deck + AquariumArt.Plinth, corner.y), AquariumArt.CornerW, AquariumArt.CornerH,
-                    AquariumArt.CornerD, deck + 0.02f);
-                float hang = deck + AquariumArt.Plinth + AquariumArt.CornerH + 0.2f, face = corner.y - AquariumArt.CornerD * 0.5f - 0.12f;
-                Lights(new Vector3(corner.x - AquariumArt.CornerW * 0.55f, hang, face), new Vector3(corner.x + AquariumArt.CornerW * 0.55f, hang, face), 0.32f);
-
-                // Yan duvar dibinde alçak turkuaz bahçe lambaları.
-                for (int i = 0; i < 4; i++)
-                {
-                    var at = new Vector3(sx * 13.55f, fl, -8.2f + i * 2f);
-                    kit.Cylinder(p.WoodDark, at, 0.07f, 0.34f, 8, p.WoodDark);
-                    set.Halo.Halo(at + Vector3.up * 0.42f, 0.5f, Aqua * 0.75f, 0.2f);
-                    set.Halo.Halo(at + Vector3.up * 0.42f, 0.16f, Color.white * 0.8f, 0.25f);
-                    set.Ground.Pool(at + Vector3.up * 0.015f, 1.3f, 1.3f, Color.Lerp(Aqua, Color.white, 0.3f) * 0.8f);
-                    set.Soft.Pool(at + Vector3.up * 0.02f, 0.9f, 0.9f, Aqua * 0.22f);
-                }
-
-                // Kapı fenerleri (salondaki küreler ve dışarıdaki iki direk).
-                Glint(new Vector3(sx * 1.7f, fl + 3.8f, -hz - 0.2f), 1.15f);
-                var outside = new Vector3(sx * 1.5f, AquariumArt.F + 1.84f, -8.6f - AquariumArt.Out);
-                Glint(outside, 0.95f);
-                set.Ground.Pool(new Vector3(outside.x, AquariumArt.F + 0.1f, outside.z), 2.4f, 2.4f, WarmPool);
+                // Ön duvarın üstünde fenerler ve kapıya uzanan ampul dizisi.
+                foreach (float x in new[] { 6.5f, 14.4f, 22f, 29.5f }) Lantern(new Vector3(sx * x, f + 2.0f, -17.6f), f + 0.03f);
+                Lights(new Vector3(sx * 4f, fl + 4.4f, -17f), new Vector3(sx * 14.4f, f + 1.9f, -17.6f), 0.7f);
+                // Kanat korkuluklarında ve duvar diplerinde fenerler.
+                foreach (float x in new[] { 16f, 22f, 28.6f }) Lantern(new Vector3(sx * x, fl + 3.05f, -3.45f), fl + 1.72f, 2.6f);
+                Lantern(new Vector3(sx * 14.55f, fl + 3.08f, 7f), fl + 1.72f, 2.6f);
+                Lantern(new Vector3(sx * 14.55f, fl + 3.08f, 13f), fl + 1.72f, 2.6f);
+                Lights(new Vector3(sx * 29f, fl + 6.6f, -3.4f), new Vector3(sx * 29f, fl + 6.6f, 14.8f), 0.9f);
+                // Teras korkuluğu.
+                Lantern(new Vector3(sx * 24f, fl + 8.9f, 14.0f), fl + 7.52f, 2.6f);
+                // Meydanın iki yanı.
+                foreach (float z in new[] { -13f, -4f, 7f })
+                    set.Ground.Pool(new Vector3(sx * 9.5f, fl + 0.02f, z), 4.6f, 4.6f, WarmPool * 0.7f);
             }
 
-            // Gezinti yolunun sıcak ahşap ışığı (ampullerden dökülen).
-            foreach (float x in new[] { -11.6f, -7.4f, -2.5f, 2.5f, 7.4f, 11.6f })
-                set.Ground.Pool(new Vector3(x, fl + 0.018f, -2.3f), 3f, 2.1f, WarmPool * 0.75f);
+            // Fıskiyeli havuz: turkuaz ışık.
+            set.Halo.Halo(new Vector3(0f, fl + 2.6f, -0.5f), 4f, Aqua * 0.22f, 0.8f);
+            NightSet.Flat(set.Water, -4.4f, 4.4f, -4.9f, 3.9f, fl + 0.69f, Aqua * 0.2f);
+            set.Ground.Pool(new Vector3(0f, fl + 0.02f, -8.4f), 8f, 3f, Color.Lerp(Aqua, Color.white, 0.3f) * 0.7f);
 
-            // Merdiven basamaklarının turkuaz şeritleri.
-            for (int i = 0; i + 1 < AquariumArt.TankX.Length; i++)
+            Part("AkvaryumAmpulleri", shell, kit, default, false, "AqGGarland");
+            PlaceNight("AkvaryumSalonIsik", shell, set);
+
+            // Dev tankın camı içten parlar.
+            var ocean = new NightSet();
+            TankGlow(ocean, new Vector3(0f, fl + 1.9f, 26.55f), 28.8f, 10.2f, 14.9f, fl + 1.94f);
+            PlaceNight("AkvaryumOkyanusIsik", tanks[Aquarium.OceanSpot], ocean);
+
+            // Camlı tanklar: taban ve ölçüler çizimden.
+            var spots = new Dictionary<string, int>
             {
-                float gx = (AquariumArt.TankX[i] + AquariumArt.TankX[i + 1]) * 0.5f;
-                for (int k = 0; k < 4; k++)
-                {
-                    float z = AquariumArt.DeckZ - AquariumArt.GapStairRun + k * AquariumArt.GapStairRun / 4f - 0.015f;
-                    float y = fl + AquariumArt.DeckH * (k + 1) / 4f - 0.035f;
-                    set.Strip(gx - 0.58f, gx + 0.58f, y, z, 0.03f, new Color(0.14f, 0.9f, 1f) * 1.2f);
-                    set.Soft.Pool(new Vector3(gx, y - 0.09f, z - 0.12f), 0.85f, 0.3f, Aqua * 0.36f);
-                }
-            }
-
-            // Girişteki resif yatağı: mercanların kendi ışığı ve dibinde mor şerit.
-            var rnd = new System.Random(5);
-            Color[] tone = { Pink, Violet, Aqua, Pink, Violet, Aqua };
-            float bed = AquariumArt.BedZ;
-            for (int i = 0; i < 16; i++)
+                { "151", 0 }, { "141", 1 }, { "211", 3 }, { "181", 4 }, { "155", 6 }, { "161", 7 }, { "171", 8 }, { "jelly", 10 },
+                { "191", 11 }, { "201", 12 }
+            };
+            foreach (var (name, rect, level) in art.Footprints)
             {
-                float x = -6.6f + i * 0.88f + (float)rnd.NextDouble() * 0.3f;
-                float z = bed + (float)rnd.NextDouble() * 1.4f - 0.7f;
-                Color c = tone[i % tone.Length];
-                set.Halo.Halo(new Vector3(x, fl + 0.55f, z), 0.6f, c * 0.26f, 0.5f);
-                set.Ground.Pool(new Vector3(x, fl + 0.62f, z), 0.95f, 0.95f, c * 0.8f);
-                set.Soft.Pool(new Vector3(x, fl + 0.63f, z), 0.65f, 0.65f, c * 0.14f);
+                if (!spots.TryGetValue(name, out int spot)) continue;
+                float tall = art.TankHeights[name];
+                var glow = new NightSet();
+                TankGlow(glow, new Vector3(rect.center.x, level + 0.5f, rect.center.y), rect.width, Mathf.Max(0.8f, tall - 0.5f), rect.height, level + 0.02f);
+                PlaceNight("AkvaryumTankIsik" + spot, tanks[spot], glow);
             }
 
-            float edge = bed - AquariumArt.BedDepth * 0.5f - 0.03f;
-            set.Strip(-9.3f, 9.3f, fl + 0.14f, edge, 0.03f, Color.Lerp(Violet, Color.white, 0.25f));
-            foreach (float x in new[] { -7f, -3.5f, 0f, 3.5f, 7f })
-                set.Soft.Pool(new Vector3(x, fl + 0.02f, edge - 0.45f), 2.4f, 0.8f, Violet * 0.15f);
-            foreach (float sx in new[] { -1f, 1f })
-                set.Soft.Pool(new Vector3(sx * (AquariumArt.BedHalfX - 2.15f), fl + 0.6f, bed), 1.9f, 1.1f, Aqua * 0.4f);
-
-            Part("AkvaryumAmpulleri", furnishings, kit, default, false, "AquariumGarland");
-            PlaceNight("AkvaryumSalonIsik", furnishings, set);
+            // Havuzlar: suyun üstünde hafif ışık.
+            foreach (int spot in new[] { 2, 9 })
+            {
+                Bounds water = bounds["s" + spot];
+                var glow = new NightSet();
+                glow.Ground.Pool(new Vector3(water.center.x, AquariumArt.F + 0.4f, water.center.z), 7f, 7f, Aqua * 0.55f);
+                glow.Halo.Halo(water.center + Vector3.up * 0.8f, 2.6f, Aqua * 0.18f, 0.6f);
+                PlaceNight("AkvaryumHavuzIsik" + spot, tanks[spot], glow);
+            }
         }
 
         /// <summary>

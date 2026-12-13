@@ -46,6 +46,8 @@ namespace Tidebound
         // Fon.
         public static readonly float Waves = Gain(-33f, -18.9f);
         public static readonly float Crickets = Gain(-37f, -16.5f);
+        // Çeşmenin dibinde duyulan yükseklik; uzaklaştıkça FountainWater kısar.
+        public static readonly float Fountain = Gain(-30f, -24.4f);
 
         // Ne kadar uzaktan da duyulsun (yakındaki yüksekliğin oranı).
         public const float GullFloor = 0.55f;

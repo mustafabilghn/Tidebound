@@ -288,8 +288,8 @@ namespace Tidebound
         }
 
         /// <summary>
-        /// Kartın sayfadaki yeri (kitap merkezine göre) ve ölçeği. 4 kartlı sayfada tek sıra büyük kartlar,
-        /// 10 kartlı sayfada iki sıra beşer küçük kart.
+        /// Kartın sayfadaki yeri (kitap merkezine göre) ve ölçeği. 4 kartlı sayfada tek sıra büyük kartlar; daha kalabalık
+        /// sayfada iki sıra küçük kart (6 kartta üçer, 8 kartta dörder, 10 kartta beşer).
         /// </summary>
         public static void CardLayout(int index, int count, out Vector2 position, out float scale)
         {
@@ -300,8 +300,11 @@ namespace Tidebound
                 return;
             }
 
-            const int columns = 5;
-            position = new Vector2((index % columns - (columns - 1) * 0.5f) * 300f, index / columns == 0 ? 140f : -135f);
+            int columns = (count + 1) / 2;
+            float gap = columns <= 3 ? 380f : columns == 4 ? 330f : 300f;
+            // Derin deniz kartlarının altında iki satır (ipucu ve ödül) vardır; sıralar biraz daha açık durur.
+            bool hinted = columns < 5;
+            position = new Vector2((index % columns - (columns - 1) * 0.5f) * gap, index / columns == 0 ? (hinted ? 146f : 140f) : (hinted ? -140f : -135f));
             scale = 0.55f;
         }
 
@@ -341,6 +344,8 @@ namespace Tidebound
                 if (current > Unseen) seen++;
                 int reward = harbor.Config.speciesReward[slot];
                 string unseen = !open ? "Locked" : FishSpecies.IsStarter(slot) ? "First catch" : $"{GoldText.Short(reward)} Gold";
+                string hint = FishSpecies.HintOf(slot);
+                if (open && hint != null) unseen = $"{hint}\n{unseen}";
                 string done = reward > 0 ? "Collected" : "Discovered";
                 cards[i].Apply(current == Unseen ? silhouettes[slot] : icons[slot], FishSpecies.NameOf(slot), current, unseen, done, reward);
             }
