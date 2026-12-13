@@ -143,7 +143,7 @@ namespace Tidebound.EditorTools
 
         private JournalTab BuildTab(Transform parent, int index, Sprite icon, Sprite hex)
         {
-            Image back = ui.Image("Sekme" + index, parent, Middle, new Vector2(866f, 316f - 120f * index), new Vector2(76f, 72f), ui.Panel,
+            Image back = ui.Image("Sekme" + index, parent, Middle, new Vector2(866f, 316f - 90f * index), new Vector2(76f, 72f), ui.Panel,
                 new Color(0.62f, 0.45f, 0.28f));
             back.raycastTarget = true;
             Button button = ButtonOn(back);
@@ -185,8 +185,10 @@ namespace Tidebound.EditorTools
             TextMeshProUGUI nameText = ui.Text("Ad", root, Middle, new Vector2(0f, -207f), new Vector2(304f, 50f), "Sardine", 36f, InkBrown);
             HarborUi.Fit(nameText, 22f);
 
-            TextMeshProUGUI unseen = ui.Text("Bulunmadi", root, Middle, new Vector2(0f, -283f), new Vector2(320f, 50f), "25 Gold", 32f,
+            // Derin deniz türlerinde iki satır olur: ipucu ve ödül.
+            TextMeshProUGUI unseen = ui.Text("Bulunmadi", root, Middle, new Vector2(0f, -283f), new Vector2(440f, 100f), "25 Gold", 38f,
                 SoftBrown);
+            HarborUi.Fit(unseen, 24f);
 
             RectTransform found = HarborUi.Rect("Bulundu", root, Middle, new Vector2(0f, -283f), new Vector2(260f, 76f));
             ui.Image("Kenar", found, Middle, Vector2.zero, new Vector2(266f, 82f), pill, new Color(0.62f, 0.38f, 0.05f));

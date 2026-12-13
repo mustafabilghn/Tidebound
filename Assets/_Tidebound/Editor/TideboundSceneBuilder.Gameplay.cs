@@ -61,6 +61,8 @@ namespace Tidebound.EditorTools
 
         // ---------------------------------------------------------------- Oyuncu, olta ve sepet
 
+        private DiverLook diverLook;
+
         private HarborPlayer BuildPlayer(out FishingRig rig)
         {
             var root = Empty("Balikci", null, SpawnPoint);
@@ -68,6 +70,8 @@ namespace Tidebound.EditorTools
             pivot.transform.localRotation = Quaternion.Euler(0f, 190f, 0f);
             GameObject character = Character(pivot.transform, null, out Animator animator);
             FishermanLook.Apply(character);
+            // Dalış kıyafeti balıkçı mesh'lerinden, karakter henüz bağlanma pozundayken üretilir.
+            diverLook = DiverLook.Build(character);
             // Hızlı Çizmeler bu parçaların malzemesini değiştirir (kapalı pelerin hariç).
             playerSkin = character.GetComponentsInChildren<SkinnedMeshRenderer>();
 

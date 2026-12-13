@@ -112,6 +112,13 @@ namespace Tidebound.EditorTools
             cur = new List<Tri>();
             yaw = -115f;
             pitch = -18f;
+            // Derin deniz türleri (köpekbalığı dışında) denizdeki modellerinden çizilir.
+            if (slot > (int)SpeciesId.Shark && FishSpecies.PageOf(slot) >= FishSpecies.FirstDeepPage)
+            {
+                Deep((SpeciesId)slot, out yaw, out pitch);
+                return;
+            }
+
             switch ((SpeciesId)slot)
             {
                 case SpeciesId.Sardine:
@@ -238,6 +245,29 @@ namespace Tidebound.EditorTools
             }
         }
 
+        private static void Deep(SpeciesId id, out float yaw, out float pitch)
+        {
+            yaw = id == SpeciesId.SpiderCrab ? -150f : id == SpeciesId.GiantIsopod ? -130f : id == SpeciesId.DumboOctopus ? -155f : -112f;
+            pitch = id == SpeciesId.SpiderCrab || id == SpeciesId.GiantIsopod ? -35f : -12f;
+            Mesh mesh = DeepFishArt.Build(id.ToString());
+            Texture2D palette = DeepFishArt.Palette();
+            Vector3[] vertices = mesh.vertices;
+            Vector2[] uv = mesh.uv;
+            // Alt mesh 2 saydam camdır; simgede çizilmez.
+            for (int part = 0; part < Mathf.Min(2, mesh.subMeshCount); part++)
+            {
+                int[] indices = mesh.GetTriangles(part);
+                for (int i = 0; i < indices.Length; i += 3)
+                {
+                    Color color = palette.GetPixelBilinear(uv[indices[i]].x, uv[indices[i]].y);
+                    cur.Add(new Tri { A = vertices[indices[i]], B = vertices[indices[i + 1]], C = vertices[indices[i + 2]], Col = color });
+                }
+            }
+
+            UnityEngine.Object.DestroyImmediate(mesh);
+            UnityEngine.Object.DestroyImmediate(palette);
+        }
+
         // ---------------------------------------------------------------- Çizim
 
         private static Sprite Save(string name, Color[] pixels)
@@ -246,7 +276,7 @@ namespace Tidebound.EditorTools
             var texture = new Texture2D(IconSize, IconSize, TextureFormat.RGBA32, false);
             texture.SetPixels(pixels);
             texture.Apply();
-            File.WriteAllBytes(path, texture.EncodeToPNG());
+            HarborAssets.WriteIfChanged(path, texture.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(texture);
             AssetDatabase.ImportAsset(path);
 

@@ -16,23 +16,30 @@ namespace Tidebound
         Squid, GiantSquid, GlowJelly, Octopus,
         // Sayfa 4: Açık deniz (dalgıçla, güneş alan üst sular); 10 tür, fiyata göre artan sırada
         Barracuda, MahiMahi, Tuna, Moray, Swordfish, Lionfish, SeaTurtle, MoonJelly, Ray, Dolphin,
-        // Sayfa 5: Derin deniz (denizaltıyla, karanlık derinlik)
-        Shark, Oarfish, Anglerfish, Sunfish
+        // Sayfa 5-7: Derin deniz (denizaltıyla), üç derinlik katmanı; her sayfada ödüle göre artan sırada
+        // Alacakaranlık
+        Shark, Sunfish, Oarfish, Hammerhead, Coelacanth, SpermWhale,
+        // Gece yarısı
+        Anglerfish, Viperfish, Nautilus, GulperEel, VampireSquid, Barreleye, FrilledShark, GoblinShark,
+        // Dip
+        GiantIsopod, TripodFish, DumboOctopus, Blobfish, Chimaera, SpiderCrab
     }
 
     /// <summary>Tür ve sayfa adları ile kuralları; sahne kurulumu ve günlük aynı yerden okur.</summary>
     public static class FishSpecies
     {
-        public const int Pages = 6;
+        public const int Pages = 8;
+        /// <summary>Denizaltıyla keşfedilen ilk sayfa; bu ve sonrakiler derin denizdir.</summary>
+        public const int FirstDeepPage = 5;
         /// <summary>Bir sayfadaki en çok tür sayısı (günlükte bu kadar kart yapılır).</summary>
         public const int MaxPerPage = 10;
         /// <summary>İlk bu kadar sayfa keşfedilebilir; kalanlar ufuk adasıyla açılır.</summary>
-        public const int OpenPages = 6;
-        public const int Count = 30;
+        public const int OpenPages = 8;
+        public const int Count = 46;
 
-        // Çoğu sayfa 4 tür taşır; açık deniz sayfası 10.
-        private static readonly int[] Sizes = { 4, 4, 4, 4, 10, 4 };
-        private static readonly int[] Starts = { 0, 4, 8, 12, 16, 26 };
+        // İlk dört sayfa 4 tür taşır; açık deniz 10, derin denizin katmanları 6, 8 ve 6.
+        private static readonly int[] Sizes = { 4, 4, 4, 4, 10, 6, 8, 6 };
+        private static readonly int[] Starts = { 0, 4, 8, 12, 16, 26, 32, 40 };
 
         private static readonly string[] Names =
         {
@@ -41,21 +48,35 @@ namespace Tidebound
             "Crab", "Blue Crab", "Lobster", "Starfish",
             "Squid", "Giant Squid", "Glow Jelly", "Octopus",
             "Barracuda", "Mahi-Mahi", "Tuna", "Moray Eel", "Swordfish", "Lionfish", "Sea Turtle", "Moon Jelly", "Manta Ray", "Dolphin",
-            "Shark", "Oarfish", "Anglerfish", "Sunfish"
+            "Shark", "Sunfish", "Oarfish", "Hammerhead", "Coelacanth", "Sperm Whale",
+            "Anglerfish", "Viperfish", "Nautilus", "Gulper Eel", "Vampire Squid", "Barreleye", "Frilled Shark", "Goblin Shark",
+            "Giant Isopod", "Tripod Fish", "Dumbo Octopus", "Blobfish", "Chimaera", "Spider Crab"
+        };
+
+        // Derin deniz türlerinin günlükte, bulunana kadar görünen ipucu (yerleşimle uyumlu olmalı; FirstDeep'ten başlar).
+        private static readonly string[] Hints =
+        {
+            "Roams open shallows", "Above the coral garden", "In the tall kelp", "Among stone needles", "Deep inside the cave", "Above the first drop",
+            "A light in the dark", "By the giant anchor", "In the sunken ruins", "Near the lost plane", "In the glowing forest",
+            "High above the arch", "Under the rock arch", "Circles the shipwreck",
+            "By the whale bones", "On the far east plain", "Over the whale bones", "Down in the trench", "Among the crystals",
+            "Near the hot vents"
         };
 
         private static readonly string[] Titles =
         {
-            "Pier Shallows", "Sea Bass Cove", "Rocky Shore", "Night Waters", "Open Sea", "Deep Sea"
+            "Pier Shallows", "Sea Bass Cove", "Rocky Shore", "Night Waters", "Open Sea", "Twilight Zone", "Midnight Zone", "The Abyss"
         };
 
         private static readonly string[] Places =
         {
             "Found at the Pier", "Found at Sea Bass Cove", "Found at Crab Cove", "Found in Squid Waters",
-            "Found by diving off the island", "Found by submarine in the deep"
+            "Found by diving off the island", "By submarine, down to 50 m", "By submarine, down to 100 m", "By submarine, down to 185 m"
         };
 
         public static string NameOf(int slot) => Names[slot];
+        /// <summary>Bulunmamış derin deniz türünün nerede aranacağı; diğer türlerde null.</summary>
+        public static string HintOf(int slot) => slot >= Starts[FirstDeepPage] ? Hints[slot - Starts[FirstDeepPage]] : null;
         public static string TitleOfPage(int page) => Titles[page];
         public static string PlaceOfPage(int page) => Places[page];
         public static int PageSize(int page) => Sizes[page];

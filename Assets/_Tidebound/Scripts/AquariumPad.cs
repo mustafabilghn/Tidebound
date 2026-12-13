@@ -20,7 +20,7 @@ namespace Tidebound
         [SerializeField] private Harbor harbor;
         [SerializeField] private HarborPlayer player;
         [SerializeField] private HarborEffects effects;
-        [Tooltip("Aquarium.Pads içindeki numarası: 0-4 tank, 5 havuz, 6 salon.")]
+        [Tooltip("Aquarium.Pads içindeki numarası: 0-12 tanklar, sonra salon, dalış ve denizaltı.")]
         [SerializeField, Min(0)] private int pad;
         [SerializeField, Min(0.3f)] private float radius = 0.9f;
         [SerializeField] private Transform visual;

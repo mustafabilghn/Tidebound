@@ -32,7 +32,7 @@ Material:
     - _MidColor: {r: 0.06999998, g: 0.53, b: 0.65999997, a: 1}
     - _ShallowColor: {r: 0.23999995, g: 0.8, b: 0.76, a: 1}
     - _ShoreA: {r: -8.2, g: 2.2, b: 7.2, a: 6.1}
-    - _ShoreB: {r: 14.5, g: 52.8, b: 24.990002, a: 15.708}
+    - _ShoreB: {r: 14.5, g: 74.7, b: 47.600002, a: 35.105003}
     - _ShoreC: {r: 1000, g: 1000, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace Tidebound
 {
     /// <summary>
-    /// Dalıcının zıpkını. Fare imleci nereye bakıyorsa zıpkın oraya fırlar: imleç bir balığın yakınındaysa zıpkın o balığın
+    /// Dalıcının zıpkını. Nişan neresiyse (kamera fareyle dönerken ekranın ortası) zıpkın oraya fırlar: nişan bir balığın yakınındaysa zıpkın o balığın
     /// gidiş yönünü biraz önceden hesaplayıp ona doğru uçar (hafif nişan yardımı), ama balıklar ürkek ve hızlıdır; yakından
     /// ya da dikkatsizce ateş edilirse kaçarlar. Zıpkın vuruş, kaçırış ve dolum olaylarını yukarıdakine bildirir.
     /// </summary>
@@ -67,6 +67,7 @@ namespace Tidebound
 
             Mouse mouse = Mouse.current;
             Vector2 pointer = mouse != null ? mouse.position.ReadValue() : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            if (Cursor.lockState == CursorLockMode.Locked) pointer = view.pixelRect.center;
             Locate(from, pointer);
             if (!canFire || flying || cooldown > 0f || mouse == null || !mouse.leftButton.wasPressedThisFrame) return;
             Fire(muzzle.position);
@@ -86,7 +87,8 @@ namespace Tidebound
                 Vector3 at = fish.transform.position;
                 if ((at - from).sqrMagnitude > Range * Range) continue;
                 float along = Vector3.Dot(at - ray.origin, ray.direction);
-                if (along <= 0f) continue;
+                // Kamerayla dalıcının arasında ya da arkada kalan balığa nişan alınmaz.
+                if (along <= 0f || Vector3.Dot(at - from, ray.direction) <= 0f) continue;
                 float off = Vector3.Distance(at, ray.origin + ray.direction * along) - fish.HitRadius * 0.5f;
                 if (off >= best) continue;
                 best = off;

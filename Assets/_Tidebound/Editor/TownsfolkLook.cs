@@ -321,7 +321,7 @@ namespace Tidebound.EditorTools
 
             HarborAssets.EnsureFolder(HarborAssets.Root + "/Textures");
             string path = $"{HarborAssets.Root}/Textures/npc_{look.Id.ToLowerInvariant()}.png";
-            File.WriteAllBytes(path, palette.EncodeToPNG());
+            HarborAssets.WriteIfChanged(path, palette.EncodeToPNG());
             Object.DestroyImmediate(palette);
             AssetDatabase.ImportAsset(path);
 

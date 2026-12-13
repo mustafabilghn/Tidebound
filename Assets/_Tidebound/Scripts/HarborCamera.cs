@@ -30,15 +30,20 @@ namespace Tidebound
         private Vector3 peekPoint;
         private float peekZoom = 1f;
         private float peekLeft;
-        // Akvaryum salonunun içinde kamera daha dik bakar: havuzun arkasındaki tanklar ve oyuncu görünür kalır.
+        // Akvaryumun içinde kamera alçalır, düz kuzeye bakar ve oyuncuyu izler: karşıdaki büyük tank görünür.
         private float hallBlend;
         private float hallVelocity;
         private bool inHall;
-        private const float HallPitch = 30f;
-        private const float HallZoom = 0.6f;
-        private const float HallYaw = 6f;
-        private const float HallFov = 46f;
-        private const float HallLift = 1.1f;
+        private const float HallPitch = 32f;
+        private const float HallZoom = 0.8f;
+        private const float HallYaw = 0f;
+        private const float HallFov = 48f;
+        private const float HallLift = 2f;
+        // İçeride sis ve görüş uzağa itilir: arka taraftaki büyük tank solmaz.
+        private static readonly Vector2 HallFog = new Vector2(100f, 320f);
+        private const float HallFar = 460f;
+        private Vector2 openFog;
+        private float openFar;
         private float baseFov;
         private bool controlled;
 
@@ -80,6 +85,8 @@ namespace Tidebound
         {
             cam = GetComponent<Camera>();
             baseFov = cam.fieldOfView;
+            openFar = cam.farClipPlane;
+            openFog = new Vector2(RenderSettings.fogStartDistance, RenderSettings.fogEndDistance);
         }
 
         private void Start()
@@ -97,8 +104,18 @@ namespace Tidebound
             float smoothing = peeking ? 0.55f : smoothTime;
             focus = Vector3.SmoothDamp(focus, peeking ? peekPoint : RestingFocus(), ref focusVelocity, smoothing);
             zoom = Mathf.SmoothDamp(zoom, peeking ? peekZoom : 1f, ref zoomVelocity, 0.55f);
+            float before = hallBlend;
             hallBlend = Mathf.SmoothDamp(hallBlend, inHall ? 1f : 0f, ref hallVelocity, 0.6f);
             Apply();
+            if (before > 0.0005f || hallBlend > 0.0005f) Haze(hallBlend > 0.0005f ? hallBlend : 0f);
+        }
+
+        // Yalnız akvaryuma girip çıkarken yazılır; dalış kendi sisini kurup geri koyar.
+        private void Haze(float blend)
+        {
+            cam.farClipPlane = Mathf.Lerp(openFar, HallFar, blend);
+            RenderSettings.fogStartDistance = Mathf.Lerp(openFog.x, HallFog.x, blend);
+            RenderSettings.fogEndDistance = Mathf.Lerp(openFog.y, HallFog.y, blend);
         }
 
         private Vector3 RestingFocus()

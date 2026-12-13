@@ -12,7 +12,7 @@ namespace Tidebound.EditorTools
     /// Önizleme taslaklarından taşındı; yerel eksenleri salonun ortasıdır (+Z arka duvar, -Z giriş).
     /// Bir parça <see cref="Begin"/> ile başlar, çizim yapılır, sonra <see cref="Kit"/> alınır.
     /// </summary>
-    internal sealed class AquariumArt
+    internal sealed partial class AquariumArt
     {
         // Salon (salonun merkezine göre; y mutlak).
         public const float HX = 14.0f, HZ = 9.5f, EAVE = 4.8f, RIDGE = 8.0f;
@@ -91,13 +91,47 @@ namespace Tidebound.EditorTools
 
         public MeshKit Kit => kit;
 
-        private readonly List<int> marks = new List<int>();
+        private List<int> marks = new List<int>();
+        private readonly Dictionary<string, (MeshKit kit, List<int> marks)> groups = new Dictionary<string, (MeshKit, List<int>)>();
+        private int pieceSize = int.MaxValue;
+
+        /// <summary>Şu an çizilen grubun adı.</summary>
+        public string Current { get; private set; } = "";
+        /// <summary>Büyük akvaryumun grupları (her biri ayrı mesh).</summary>
+        public IEnumerable<(string name, MeshKit kit)> Groups => groups.Select(g => (g.Key, g.Value.kit));
+        public MeshKit Group(string name) => groups[name].kit;
 
         public MeshKit Begin()
         {
             kit = new MeshKit();
-            marks.Clear();
+            marks = new List<int>();
+            groups.Clear();
+            Current = "";
+            pieceSize = int.MaxValue;
             return kit;
+        }
+
+        /// <summary>Çizime bu grupta devam eder; yapım animasyonunda bir parça yaklaşık <paramref name="size"/> köşedir.</summary>
+        public void Use(string name, int size)
+        {
+            if (kit != null) Seal();
+            if (!groups.TryGetValue(name, out var found)) groups[name] = found = (new MeshKit(), new List<int>());
+            kit = found.kit;
+            marks = found.marks;
+            Current = name;
+            pieceSize = size;
+        }
+
+        /// <summary>Verilen grubun parça sınırları.</summary>
+        public int[] EndsOf(string name)
+        {
+            Use(name, int.MaxValue);
+            return Ends;
+        }
+
+        private void Piece()
+        {
+            if (kit.VertexCount - (marks.Count > 0 ? marks[marks.Count - 1] : 0) >= pieceSize) Seal();
         }
 
         /// <summary>Parçaların bittiği köşe numaraları (yapım sırasıyla); yapım animasyonu parçaları tek tek getirir.</summary>
@@ -105,13 +139,13 @@ namespace Tidebound.EditorTools
         {
             get
             {
-                Group();
+                Seal();
                 return marks.ToArray();
             }
         }
 
         // Buraya kadar çizilenler tek bir parça sayılır.
-        private void Group()
+        private void Seal()
         {
             if (kit.VertexCount > (marks.Count > 0 ? marks[marks.Count - 1] : 0)) marks.Add(kit.VertexCount);
         }
@@ -124,19 +158,20 @@ namespace Tidebound.EditorTools
         private void Tri(string m, Vector3 inside, Vector3 p, Vector3 q, Vector3 r) => kit.Triangle(a[m], inside, p, q, r);
         private void Sheet(string m, Vector3 p, Vector3 q, Vector3 r) => kit.Sheet(a[m], p, q, r);
         private void Quad(string m, Vector3 p, Vector3 q, Vector3 r, Vector3 s) { Sheet(m, p, q, r); Sheet(m, p, r, s); }
-        private void Box(string m, Vector3 c, Vector3 s) => kit.Box(a[m], c, s);
-        private void BoxR(string m, Vector3 c, Vector3 s, Quaternion r) => kit.Box(a[m], c, s, r);
+        private void Box(string m, Vector3 c, Vector3 s) { Piece(); kit.Box(a[m], c, s); }
+        private void BoxR(string m, Vector3 c, Vector3 s, Quaternion r) { Piece(); kit.Box(a[m], c, s, r); }
         private void BoxB(string m, Vector3 bottom, Vector3 s) => Box(m, bottom + P3(0f, s.y * 0.5f, 0f), s);
-        private void Beam(string m, Vector3 p, Vector3 q, float t) => kit.Beam(a[m], p, q, t);
+        private void Beam(string m, Vector3 p, Vector3 q, float t) { Piece(); kit.Beam(a[m], p, q, t); }
 
-        private void Cone(string m, Vector3 at, float r0, float r1, float h, int sides = 8, string cap = null) =>
+        private void Cone(string m, Vector3 at, float r0, float r1, float h, int sides = 8, string cap = null)
+        {
+            Piece();
             kit.Frustum(a[m], at, r0, r1, h, sides, Quaternion.identity, cap == null ? null : a[cap]);
+        }
 
-        private void Ball(string m, Vector3 c, float r, int seed = 0, float jitter = 0f) =>
-            kit.Ball(a[m], c, Vector3.one * r, jitter, seed);
+        private void Ball(string m, Vector3 c, float r, int seed = 0, float jitter = 0f) { Piece(); kit.Ball(a[m], c, Vector3.one * r, jitter, seed); }
 
-        private void BallS(string m, Vector3 c, Vector3 r, int seed = 0, float jitter = 0f) =>
-            kit.Ball(a[m], c, r, jitter, seed);
+        private void BallS(string m, Vector3 c, Vector3 r, int seed = 0, float jitter = 0f) { Piece(); kit.Ball(a[m], c, r, jitter, seed); }
 
         /// <summary>Dönmüş gövde: yirmi yüzlüyü yöne göre çevirir.</summary>
         private void BQ(Quaternion q, string m, Vector3 c, Vector3 r, int seed = 0, float jitter = 0f)
@@ -1134,29 +1169,29 @@ namespace Tidebound.EditorTools
             const string frame = "WoodDark";
             Box("Slate", O(0f, 0.04f, 0f), P3(w + 0.12f, 0.08f, d + 0.12f));
             Box("Sand", O(0f, 0.2f, 0f), P3(w, 0.24f, d));
-            Group();
+            Seal();
             Box(water, O(0f, 0.32f + (h - 0.2f - 0.32f) * 0.5f, 0f), P3(w - 0.04f, h - 0.2f - 0.32f, d - 0.04f));
-            Group();
+            Seal();
             float x0 = w * 0.5f + 0.04f, z0 = d * 0.5f + 0.04f, top = h + 0.04f;
             foreach (float sx in new[] { -1f, 1f })
             {
                 foreach (float sz in new[] { -1f, 1f })
                     Beam(frame, O(sx * x0, 0f, sz * z0), O(sx * x0, top, sz * z0), 0.11f);
-                Group();
+                Seal();
             }
 
             foreach (float sz in new[] { -1f, 1f })
             {
                 Beam(frame, O(-x0, top, sz * z0), O(x0, top, sz * z0), 0.11f);
                 Beam(frame, O(-x0, 0.1f, sz * z0), O(x0, 0.1f, sz * z0), 0.09f);
-                Group();
+                Seal();
             }
 
             foreach (float sx in new[] { -1f, 1f })
             {
                 Beam(frame, O(sx * x0, top, -z0), O(sx * x0, top, z0), 0.11f);
                 Beam(frame, O(sx * x0, 0.1f, -z0), O(sx * x0, 0.1f, z0), 0.09f);
-                Group();
+                Seal();
             }
 
             // Dört yüz de cam: tank her yönden görülür.
@@ -1164,14 +1199,14 @@ namespace Tidebound.EditorTools
             {
                 Quad("Glass", O(-w * 0.5f, 0.1f, sz * (d * 0.5f + 0.02f)), O(w * 0.5f, 0.1f, sz * (d * 0.5f + 0.02f)),
                     O(w * 0.5f, h, sz * (d * 0.5f + 0.02f)), O(-w * 0.5f, h, sz * (d * 0.5f + 0.02f)));
-                Group();
+                Seal();
             }
 
             foreach (float sx in new[] { -1f, 1f })
             {
                 Quad("Glass", O(sx * (w * 0.5f + 0.02f), 0.1f, -d * 0.5f), O(sx * (w * 0.5f + 0.02f), 0.1f, d * 0.5f),
                     O(sx * (w * 0.5f + 0.02f), h, d * 0.5f), O(sx * (w * 0.5f + 0.02f), h, -d * 0.5f));
-                Group();
+                Seal();
             }
 
             float s = Mathf.Clamp(w / 3f, 0.7f, 1.15f);
@@ -1225,13 +1260,13 @@ namespace Tidebound.EditorTools
             Boards(-side, side, -HZ - 0.3f, DeckZ, FL, true, 3);
             Boards(-HX - 0.3f, -side, -HZ - 0.3f, DeckZ, FL, false, 5);
             Boards(side, HX + 0.3f, -HZ - 0.3f, DeckZ, FL, false, 7);
-            Group();
+            Seal();
 
             // Güverte: tankların arkasında yükseltilmiş platform; üstü yine tahta, ön yüzü koyu.
             BoxB("Teak", P3(0f, FL - 0.04f, (DeckZ + HZ + 0.3f) * 0.5f), P3(HX * 2f + 0.6f, DeckH + 0.04f - 0.1f, HZ + 0.3f - DeckZ));
             Box("WoodDark", P3(0f, FL + DeckH - 0.1f, DeckZ + 0.04f), P3(HX * 2f + 0.6f, 0.2f, 0.12f));
             Boards(-HX - 0.3f, HX + 0.3f, DeckZ, HZ + 0.3f, FL + DeckH, true, 11);
-            Group();
+            Seal();
 
             // Tankların arasındaki merdivenler: üç basamak ve güverteye çıkış.
             for (int i = 0; i + 1 < TankX.Length; i++)
@@ -1247,21 +1282,21 @@ namespace Tidebound.EditorTools
                     BoxB("Teak", P3(gx, FL, zFront + depth * 0.5f), P3(GapStairWidth - k * 0.01f, height, depth));
                 }
 
-                Group();
+                Seal();
             }
             Box("Cream", P3(0f, FL + 2.7f, HZ + 0.3f), P3(HX * 2f + 0.8f, 5.4f, 0.5f));
             Box("WoodDark", P3(0f, FL + 5.45f, HZ + 0.3f), P3(HX * 2f + 1f, 0.2f, 0.7f));
-            Group();
+            Seal();
             foreach (float sx in new[] { -1f, 1f })
             {
                 Box("Cream", P3(sx * (HX + 0.1f), FL + 0.55f, 0f), P3(0.4f, 1.1f, HZ * 2f + 0.8f));
-                Group();
+                Seal();
             }
 
             foreach (float sx in new[] { -1f, 1f })
             {
                 Box("Cream", P3(sx * ((HX + 1.7f) * 0.5f + 0.1f), FL + 0.5f, -HZ - 0.2f), P3(HX - 1.5f, 1.0f, 0.4f));
-                Group();
+                Seal();
             }
 
             // Dikmeler: çatıyı taşır.
@@ -1272,7 +1307,7 @@ namespace Tidebound.EditorTools
                     // Kapının tam ortasında direk durmaz.
                     if (sz < 0f && Mathf.Abs(x) < 1.7f) continue;
                     Beam("WoodDark", P3(x, FL, sz * (HZ + 0.1f)), P3(x, EAVE, sz * (HZ + 0.1f)), 0.22f);
-                    Group();
+                    Seal();
                 }
 
             // Kapı: iki direk ve üstünde kiriş, lambalar.
@@ -1281,18 +1316,18 @@ namespace Tidebound.EditorTools
                 // Direk, yanındaki alçak duvardan 3 cm kalın ve derin: aynı düzlemde durup titremesin (z-fighting).
                 Box("WoodDark", P3(sx * 1.7f, FL + 1.8f, -HZ - 0.2f), P3(0.46f, 3.6f, 0.46f));
                 Ball("Light", P3(sx * 1.7f, FL + 3.8f, -HZ - 0.2f), 0.22f, 1);
-                Group();
+                Seal();
             }
 
             Beam("WoodDark", P3(-1.7f, FL + 3.55f, -HZ - 0.2f), P3(1.7f, FL + 3.55f, -HZ - 0.2f), 0.22f);
-            Group();
+            Seal();
 
             // Kaideler: alçak tanklar bunların üstüne oturur; her biri iki basamaklı, süpürgelikli bir podyum.
             for (int i = 0; i < TankX.Length; i++)
             {
                 Box("Teak", P3(TankX[i], FL + Plinth * 0.5f, TankZ), P3(TankW + 0.3f, Plinth, TankD + 0.25f));
                 Box("WoodDark", P3(TankX[i], FL + 0.06f, TankZ), P3(TankW + 0.5f, 0.12f, TankD + 0.45f));
-                Group();
+                Seal();
             }
 
         }
@@ -1341,15 +1376,15 @@ namespace Tidebound.EditorTools
                 Beam("RoofWood", P3(x, EAVE, HZ + 0.3f), P3(x, RIDGE, 0f), 0.16f);
                 Beam("RoofWood", P3(x, EAVE - 0.4f, -HZ), P3(x, EAVE - 0.4f, HZ), 0.1f);
                 Beam("RoofWood", P3(x, EAVE - 0.4f, 0f), P3(x, RIDGE - 0.3f, 0f), 0.08f);
-                Group();
+                Seal();
             }
 
             Beam("RoofWood", P3(-HX - 0.3f, RIDGE, 0f), P3(HX + 0.3f, RIDGE, 0f), 0.2f);
-            Group();
+            Seal();
             foreach (float sz in new[] { -1f, 1f })
             {
                 Beam("RoofWood", P3(-HX - 0.3f, EAVE, sz * (HZ + 0.3f)), P3(HX + 0.3f, EAVE, sz * (HZ + 0.3f)), 0.16f);
-                Group();
+                Seal();
             }
 
             for (int i = 0; i + 1 < xs.Length; i++)
@@ -1357,12 +1392,12 @@ namespace Tidebound.EditorTools
                 {
                     Quad("RoofGlass", P3(xs[i], EAVE, sz * (HZ + 0.3f)), P3(xs[i + 1], EAVE, sz * (HZ + 0.3f)), P3(xs[i + 1], RIDGE, 0f), P3(xs[i], RIDGE, 0f));
                     Beam("RoofWood", P3((xs[i] + xs[i + 1]) * 0.5f, EAVE, sz * (HZ + 0.3f)), P3((xs[i] + xs[i + 1]) * 0.5f, RIDGE, 0f), 0.05f);
-                    Group();
+                    Seal();
                     // Ön cam: kapı duvarının üstü.
                     if (sz < 0f)
                     {
                         Quad("RoofGlass", P3(xs[i], FL + 1.1f, -HZ - 0.2f), P3(xs[i + 1], FL + 1.1f, -HZ - 0.2f), P3(xs[i + 1], EAVE, -HZ - 0.2f), P3(xs[i], EAVE, -HZ - 0.2f));
-                        Group();
+                        Seal();
                     }
                 }
 
@@ -1370,7 +1405,7 @@ namespace Tidebound.EditorTools
             {
                 kit.Triangle(a["RoofGlass"], P3(sx * 5f, FL + 3f, 0f), P3(sx * (HX + 0.3f), EAVE, -HZ - 0.3f), P3(sx * (HX + 0.3f), EAVE, HZ + 0.3f),
                     P3(sx * (HX + 0.3f), RIDGE, 0f));
-                Group();
+                Seal();
             }
         }
 
@@ -1496,60 +1531,60 @@ namespace Tidebound.EditorTools
             const float bx = -4.6f, bz = -9.0f - Out;
             BoxB("Teak", P3(bx, F, bz), P3(2.3f, 1.0f, 0.9f));
             BoxB("PlankA", P3(bx, F + 1.0f, bz), P3(2.5f, 0.1f, 1.1f));
-            Group();
+            Seal();
             foreach (float sx in new[] { -1f, 1f })
                 foreach (float sz in new[] { -1f, 1f })
                 {
                     Beam("WoodDark", P3(bx + sx * 1.1f, F + 1.1f, bz + sz * 0.45f), P3(bx + sx * 1.1f, F + 2.4f, bz + sz * 0.45f), 0.1f);
-                    Group();
+                    Seal();
                 }
 
             for (int i = 0; i < 6; i++)
             {
                 Box(i % 2 == 0 ? "White" : "Coral", P3(bx - 1.25f + i * 0.5f, F + 2.45f, bz), P3(0.5f, 0.1f, 1.5f));
-                Group();
+                Seal();
             }
 
             FlowerBed(P3(4.6f, F, -9.0f - Out), 2.3f, 7);
-            Group();
+            Seal();
 
             // Dış bahçe: yol tahtaları, fenerler.
             for (float z = -11.0f - Out; z < -7.2f - Out; z += 0.5f)
             {
                 Box(((int)(z * 2f)) % 2 == 0 ? "PlankA" : "PlankB", P3(0f, F + 0.08f, z), P3(1.8f, 0.12f, 0.46f));
-                Group();
+                Seal();
             }
 
             Lamp(P3(-1.5f, F, -8.6f - Out), 1.7f);
-            Group();
+            Seal();
             Lamp(P3(1.5f, F, -8.6f - Out), 1.7f);
-            Group();
+            Seal();
 
             // Saksılar, büyük bitkiler, bankların hepsi ve fıçılar sahne kurucuda AYRI nesne olarak eklenir (BenchModel vb.): taşınabilsin diye.
             foreach (Vector2 s in SmallPalmSpots)
             {
                 Palm(P3(s.x, FL + DeckH, s.y), 0.7f, (int)(s.x * 5f));
-                Group();
+                Seal();
             }
 
             // Havuzun önünde, güvertenin ortasında çiçekli ahşap kemer.
             FlowerArch(P3(0f, FL + DeckH, DeckZ + 0.65f), 0f, 1.0f, 2.3f);
-            Group();
+            Seal();
 
             Reef(P3(-9.0f, F, -8.2f - Out), 1.1f, 31);
-            Group();
+            Seal();
             Reef(P3(9.0f, F, -8.2f - Out), 1.1f, 32);
-            Group();
+            Seal();
             Rock(P3(-HX - 3.3f, F - 0.2f, 0.5f), P3(1.0f, 0.8f, 0.9f), 61);
-            Group();
+            Seal();
             Rock(P3(HX + 3.5f, F - 0.2f, 1.4f), P3(1.1f, 0.9f, 1.0f), 62, true);
-            Group();
+            Seal();
 
             // Köşelerde iki uzun süs tankı, yan duvarlarda banklar, önde resif yatağı.
             for (int i = 0; i < CornerTanks.Length; i++)
             {
                 CornerTank(CornerTanks[i], i);
-                Group();
+                Seal();
             }
 
             ReefBed();
@@ -1562,12 +1597,12 @@ namespace Tidebound.EditorTools
             float bx = c.x, bz = c.y, floor = FL + DeckH, y0 = floor + Plinth;
             Box("Teak", P3(bx, floor + Plinth * 0.5f, bz), P3(w + 0.3f, Plinth, d + 0.25f));
             Box("WoodDark", P3(bx, floor + 0.06f, bz), P3(w + 0.5f, 0.12f, d + 0.45f));
-            Group();
+            Seal();
             Box("Slate", P3(bx, y0 + 0.04f, bz), P3(w + 0.12f, 0.08f, d + 0.12f));
             Box("Sand", P3(bx, y0 + 0.2f, bz), P3(w, 0.24f, d));
-            Group();
+            Seal();
             Box("Water", P3(bx, y0 + 0.32f + (h - 0.52f) * 0.5f, bz), P3(w - 0.04f, h - 0.52f, d - 0.04f));
-            Group();
+            Seal();
             float x0 = w * 0.5f + 0.04f, z0 = d * 0.5f + 0.04f, top = y0 + h + 0.04f;
             foreach (float sx in new[] { -1f, 1f })
                 foreach (float sz in new[] { -1f, 1f })
@@ -1577,19 +1612,19 @@ namespace Tidebound.EditorTools
                     Beam("WoodDark", P3(bx - x0, top, bz + sz * z0), P3(bx + x0, top, bz + sz * z0), 0.1f);
                 }
 
-            Group();
+            Seal();
             foreach (float sz in new[] { -1f, 1f })
                 Quad("Glass", P3(bx - w * 0.5f, y0 + 0.1f, bz + sz * (d * 0.5f + 0.02f)), P3(bx + w * 0.5f, y0 + 0.1f, bz + sz * (d * 0.5f + 0.02f)),
                     P3(bx + w * 0.5f, y0 + h, bz + sz * (d * 0.5f + 0.02f)), P3(bx - w * 0.5f, y0 + h, bz + sz * (d * 0.5f + 0.02f)));
             foreach (float sx in new[] { -1f, 1f })
                 Quad("Glass", P3(bx + sx * (w * 0.5f + 0.02f), y0 + 0.1f, bz - d * 0.5f), P3(bx + sx * (w * 0.5f + 0.02f), y0 + 0.1f, bz + d * 0.5f),
                     P3(bx + sx * (w * 0.5f + 0.02f), y0 + h, bz + d * 0.5f), P3(bx + sx * (w * 0.5f + 0.02f), y0 + h, bz - d * 0.5f));
-            Group();
+            Seal();
             Kelp("Kelp", P3(bx - w * 0.3f, y0 + 0.3f, bz + 0.2f), h * 0.7f, 5 + seed);
             Kelp("KelpLight", P3(bx + w * 0.28f, y0 + 0.3f, bz - 0.1f), h * 0.55f, 8 + seed);
             TubeCoral("Orange", P3(bx, y0 + 0.3f, bz - 0.15f), 0.4f, 3 + seed);
             Rock(P3(bx + w * 0.25f, y0 + 0.3f, bz + 0.2f), P3(0.35f, 0.3f, 0.3f), 21 + seed, seed == 1);
-            Group();
+            Seal();
         }
 
         /// <summary>Girişin hemen önünde, tankların önünde alçak resif yatağı: kum, mercan, taş ve iki ucunda küçük havuz; önü korkuluklu.</summary>
@@ -1597,9 +1632,9 @@ namespace Tidebound.EditorTools
         {
             float y = FL, z = BedZ, halfX = BedHalfX, depth = BedDepth;
             BoxB("Slate", P3(0f, y, z), P3(halfX * 2f + 0.3f, 0.5f, depth + 0.1f));
-            Group();
+            Seal();
             Box("Sand", P3(0f, y + 0.53f, z), P3(halfX * 2f, 0.06f, depth - 0.15f));
-            Group();
+            Seal();
 
             // İki uçta alçak, sığ havuz: su ve içinde mercan.
             foreach (float sx in new[] { -1f, 1f })
@@ -1610,11 +1645,11 @@ namespace Tidebound.EditorTools
                 Box("Slate", P3(bx - 1.42f, y + 0.7f, z), P3(0.16f, 0.34f, depth - 0.3f));
                 Box("Slate", P3(bx + 1.42f, y + 0.7f, z), P3(0.16f, 0.34f, depth - 0.3f));
                 Box("Water", P3(bx, y + 0.68f, z), P3(2.7f, 0.2f, depth - 0.5f));
-                Group();
+                Seal();
                 TubeCoral("Orange", P3(bx - 0.6f, y + 0.56f, z), 0.4f, 31 + (int)sx);
                 CoralBranch("Pink", P3(bx + 0.5f, y + 0.56f, z), 0.4f, 33 + (int)sx);
                 Starfish("Orange", P3(bx + 0.1f, y + 0.58f, z + 0.2f), 0.7f, 10f);
-                Group();
+                Seal();
             }
 
             // Ortada mercan, taş, yelpaze ve deniz yıldızı.
@@ -1637,13 +1672,13 @@ namespace Tidebound.EditorTools
                     }
                 }
 
-                Group();
+                Seal();
             }
 
             Starfish("Pink", P3(-1.5f, y + 0.58f, z + 0.35f), 0.7f, 40f);
             Starfish("Orange", P3(1.4f, y + 0.58f, z - 0.3f), 0.7f, 70f);
             Anemone(P3(4.3f, y + 0.56f, z - 0.1f), 0.9f);
-            Group();
+            Seal();
 
             // Korkuluk: önde ve iki uçta direkler, iki sıra tutamak.
             float fz = z - depth * 0.5f - 0.2f;
@@ -1659,7 +1694,7 @@ namespace Tidebound.EditorTools
                     Beam("Teak", P3(px, y + 0.52f, fz), P3(nx, y + 0.52f, fz), 0.05f);
                 }
 
-                Group();
+                Seal();
             }
 
             foreach (float sx in new[] { -1f, 1f })
@@ -1668,7 +1703,7 @@ namespace Tidebound.EditorTools
                 Beam("WoodDark", P3(ex, y, z + depth * 0.5f), P3(ex, y + 0.95f, z + depth * 0.5f), 0.1f);
                 Beam("Teak", P3(ex, y + 0.9f, fz), P3(ex, y + 0.9f, z + depth * 0.5f), 0.07f);
                 Beam("Teak", P3(ex, y + 0.52f, fz), P3(ex, y + 0.52f, z + depth * 0.5f), 0.05f);
-                Group();
+                Seal();
             }
         }
 

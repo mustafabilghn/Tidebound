@@ -90,7 +90,7 @@ namespace Tidebound.EditorTools
         private static readonly WalkArea.Zone[] HorizonZones =
         {
             new WalkArea.Zone(11.0f, 28.85f + HorizonShift, 13.2f, 33.9f + HorizonShift), // vapurun küçük iskelesi
-            new WalkArea.Zone(22.5f, 28.9f + HorizonShift, 24.5f, 35.0f + HorizonShift) // dalış iskelesi
+            new WalkArea.Zone(DivePierX - 1f, 28.9f + HorizonShift, DivePierX + 1f, 35.0f + HorizonShift) // dalış iskelesi
         };
 
         private void BuildHorizonWalking()

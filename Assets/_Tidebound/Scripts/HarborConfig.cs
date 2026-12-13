@@ -61,7 +61,10 @@ namespace Tidebound
             0, 700, 800, 900,
             0, 400, 1300, 1800,
             2000, 2200, 2400, 2700, 3000, 3400, 4000, 4300, 4600, 5000,
-            3600, 5000, 5200, 4800
+            // Derin deniz (yeni türlerin ödülleri geçicidir).
+            3600, 4800, 5000, 5400, 6000, 6500,
+            5200, 5600, 6000, 6400, 6800, 7200, 7600, 8000,
+            8400, 8800, 9200, 9600, 10000, 11000
         };
 
         [Header("Müşteri teknesi")]
@@ -309,7 +312,7 @@ namespace Tidebound
         [Header("Akvaryum (ufuk adası): salon, tanklar ve her tür ayrı satın alınır; ziyaretçi biletleri gelir")]
         [Tooltip("Akvaryum salonu: havuz, ilk tank, bilet masası. İlk tanktaki Sardalya bedavadır.")]
         [Min(0)] public int aquariumHallPrice = 80000;
-        [Tooltip("Tank yapıları, 0-4 sırasıyla (0. tank salonla gelir, fiyatı yok): Pier, Sea Bass, Rocky, Night, Deep.")]
+        [Tooltip("Tank yapıları, 0-4 sırasıyla (0. tank salonla gelir, fiyatı yok): Coral Reef, Sea Bass, Rock Pool, Rocky Shore, Deep Sea Abyss.")]
         public int[] aquariumTankPrices = { 0, 60000, 100000, 150000, 220000 };
         [Tooltip("Türün tankta/havuzda sergilenme fiyatı, SpeciesId sırasıyla (Sardalya salonla gelir). Tür günlükte bulunmuş olmalı.")]
         public int[] aquariumFishPrices =
@@ -319,7 +322,10 @@ namespace Tidebound
             95000, 110000, 125000, 140000,
             160000, 180000, 200000, 220000,
             230000, 240000, 250000, 270000, 300000, 320000, 350000, 375000, 400000, 430000,
-            450000, 800000, 500000, 650000
+            // Derin deniz (geçici fiyatlar): alacakaranlık, gece yarısı, dip.
+            450000, 650000, 800000, 850000, 900000, 1000000,
+            500000, 520000, 560000, 600000, 640000, 680000, 720000, 760000,
+            700000, 750000, 800000, 850000, 950000, 1100000
         };
         [Tooltip("Salon açılınca dakikada gelen bilet altını (sergilenen balıklar bunun üstüne ekler).")]
         [Min(0f)] public float aquariumBaseIncome = 10000f;
@@ -337,6 +343,11 @@ namespace Tidebound
         [Min(0)] public int aquariumTreasureGold = 90000;
         [Tooltip("Dalış istasyonu (Open Sea): satın alınınca adanın iskelesinden dalınır. Geçici fiyat.")]
         [Min(0)] public int diveStationPrice = 150000;
+        [Tooltip("Denizaltı: önce iskelesi, sonra üç aşamada gövdesi alınır. Geçici fiyatlar.")]
+        [Min(0)] public int submarineDockPrice = 300000;
+        [Min(0)] public int submarineHullPrice = 220000;
+        [Min(0)] public int submarineDomePrice = 300000;
+        [Min(0)] public int submarineEnginePrice = 400000;
 
         [Header("Ufuk")]
         [Tooltip("Levrek Koyu açıldıktan en az bu kadar sonra (ve ilk levrek parası toplanınca) uzaktaki ada gösterilir.")]

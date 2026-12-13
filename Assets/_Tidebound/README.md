@@ -246,7 +246,9 @@ cırcır böcekleri çıkar. Işık lekeleri `Shaders/Glow.shader` ile çizilir;
 Balık yakalama sesi proje sahibinin verdiği `ThirdParty/Pixabay/water-splash-46402.mp3` dosyasıdır (kaynak notu
 `ThirdParty/LICENSES.md` içinde). Servis edilen tabağın sesi yine proje sahibinin verdiği kaydın kırpılıp
 yükseltilmiş kopyasıdır (`ThirdParty/Pixabay/plate-on-table.wav`). Sudan zıplama sesi kodla üretilmiş
-`Audio/FishSplash.wav` dosyasıdır. Diğer
+`Audio/FishSplash.wav` dosyasıdır. Akvaryum
+çeşmelerinin su sesi proje sahibinin verdiği kaydın döngüye çevrilmiş parçasıdır
+(`ThirdParty/Pixabay/small-fountain-loop.wav`; yaklaşınca duyulur). Diğer
 sesler `Scripts/SoundSynth.cs` ile çalışma anında üretilir: dalga, martı, kuş cıvıltısı, cırcır böceği, tekne
 motoru ve kornası, gemi düdüğü, şamandıra çanı, müşteri konuşması ve adımlar.
 

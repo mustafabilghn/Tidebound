@@ -5,16 +5,14 @@ using UnityEngine;
 namespace Tidebound
 {
     /// <summary>
-    /// Akvaryumun ziyaretçileri. Kumsaldan gelir, bilet kulübesinde parasını öder (para yığına uçar), kapıdan girer,
+    /// Akvaryumun ziyaretçileri. Kumsaldan gelir, kapının önünde parasını öder (para yığına uçar), içeri girer,
     /// birkaç tankın önünde durup bakar, sonra çıkıp gider. Kaç kişi geldiği ve biletin tutarı <see cref="Aquarium"/> belirler.
-    /// Yollar salonun yerel koordinatlarında sabit noktalardır; kimse havuza ya da saksıya girmez.
+    /// Yollar sahne kurulurken denetlenmiş noktalar arasındaki bağlantılardır; yükseklik yürüme alanından okunur.
     /// </summary>
     public sealed class AquariumVisitors : MonoBehaviour
     {
         private static readonly int SpeedId = Animator.StringToHash("Speed");
-        private const float WalkSpeed = 1.9f;
-        private const float SurfaceY = 1.12f;
-        private const float FloorY = 1.16f;
+        private const float WalkSpeed = 2.6f;
 
         private struct Step
         {
@@ -22,6 +20,7 @@ namespace Tidebound
             public float Wait;
             public bool Pay;
             public bool Look;
+            public Vector3 At;
         }
 
         private sealed class Walker
@@ -40,17 +39,20 @@ namespace Tidebound
         [SerializeField] private Transform pile;
         [SerializeField] private Transform[] bodies = new Transform[0];
         [SerializeField] private Animator[] animators = new Animator[0];
-        [SerializeField] private Vector3 hallCenter;
-        [SerializeField] private float[] tankX = new float[0];
-        // Salonun ölçüleri: ön duvar (pozitif z), yan koridorun x'i, ön şeridin z'si, tankların önünde durulan z.
-        [SerializeField] private float wallZ = 7f;
-        [SerializeField] private float laneX = 10.1f;
-        [SerializeField] private float laneZ = -6.1f;
-        [SerializeField] private float standZ = -2.75f;
+        [SerializeField] private WalkArea walkArea;
+        [Tooltip("Yürüme alanı yüksekliğinin eklendiği taban seviyesi.")]
+        [SerializeField] private float baseY = 0.6f;
+        [Header("Yollar")]
+        [SerializeField] private Vector3[] nodes = new Vector3[0];
+        [Tooltip("İkişer ikişer: birbirine düz yürünebilen noktalar.")]
+        [SerializeField] private int[] links = new int[0];
+        [SerializeField] private int spawnNode;
+        [SerializeField] private int payNode;
+        [Tooltip("Her tankın önünde durulan nokta (yoksa -1) ve bakılan yer.")]
+        [SerializeField] private int[] viewNodes = new int[0];
+        [SerializeField] private Vector3[] viewLooks = new Vector3[0];
 
         private readonly List<Walker> walkers = new List<Walker>();
-        private Vector3 spawn;
-
         /// <summary>Bir ziyaretçi bileti ödedi (altın tutarı).</summary>
         public event Action<int> Paid;
 
@@ -73,10 +75,47 @@ namespace Tidebound
             }
         }
 
-        private Vector3 Local(float x, float z) => hallCenter + new Vector3(x, z > -wallZ ? FloorY : SurfaceY, z);
+        private Vector3 Ground(Vector3 point) => new Vector3(point.x, baseY + walkArea.Rise(point), point.z);
+
+        // En kısa yol (Dijkstra); bağlantı az olduğu için her seferinde hesaplanır.
+        private List<int> Path(int from, int to)
+        {
+            var distance = new float[nodes.Length];
+            var previous = new int[nodes.Length];
+            var done = new bool[nodes.Length];
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                distance[i] = float.MaxValue;
+                previous[i] = -1;
+            }
+
+            distance[from] = 0f;
+            for (int round = 0; round < nodes.Length; round++)
+            {
+                int best = -1;
+                for (int i = 0; i < nodes.Length; i++)
+                    if (!done[i] && distance[i] < float.MaxValue && (best < 0 || distance[i] < distance[best])) best = i;
+                if (best < 0 || best == to) break;
+                done[best] = true;
+                for (int i = 0; i + 1 < links.Length; i += 2)
+                {
+                    int other = links[i] == best ? links[i + 1] : links[i + 1] == best ? links[i] : -1;
+                    if (other < 0) continue;
+                    float next = distance[best] + Vector3.Distance(nodes[best], nodes[other]);
+                    if (next >= distance[other]) continue;
+                    distance[other] = next;
+                    previous[other] = best;
+                }
+            }
+
+            if (from != to && previous[to] < 0) return null;
+            var path = new List<int>();
+            for (int at = to; at != from; at = previous[at]) path.Insert(0, at);
+            return path;
+        }
 
         /// <summary>Boştaki bir ziyaretçiyi yola çıkarır; hepsi meşgulse false.</summary>
-        public bool Send(int gold, bool[] ownedTanks)
+        public bool Send(int gold, bool[] openSpots)
         {
             Walker walker = null;
             foreach (Walker candidate in walkers)
@@ -88,58 +127,57 @@ namespace Tidebound
 
             if (walker == null) return false;
 
-            var owned = new List<int>();
-            for (int t = 0; t < ownedTanks.Length; t++) if (ownedTanks[t]) owned.Add(t);
-            if (owned.Count == 0) return false;
+            var choices = new List<int>();
+            for (int s = 0; s < openSpots.Length && s < viewNodes.Length; s++)
+                if (openSpots[s] && viewNodes[s] >= 0) choices.Add(s);
+            if (choices.Count == 0) return false;
 
             walker.Steps.Clear();
-            void Go(float x, float z, float wait = 0f, bool pay = false, bool look = false) =>
-                walker.Steps.Add(new Step { Point = Local(x, z), Wait = wait, Pay = pay, Look = look });
+            int here = spawnNode;
+            var side = new Vector3(UnityEngine.Random.Range(-0.2f, 0.2f), 0f, UnityEngine.Random.Range(-0.2f, 0.2f));
 
-            // Kumsaldan bilet kulübesine; tezgâhın önünde öder.
-            float jitter = UnityEngine.Random.Range(-0.4f, 0.4f);
-            float outer = wallZ - 7f; // ön duvar eskisinden ne kadar öne gittiyse dış noktalar da o kadar gider
-            Go(-4.6f + jitter, -10.5f - outer, 1.0f, true);
-            Go(-1.4f, -10.2f - outer);
-            Go(0f, -8.6f - outer);
-            Go(0f, -wallZ + 0.2f);
-            Go(0f, laneZ);
-
-            // Birkaç tankın önünde durur.
-            int visits = Mathf.Min(owned.Count, UnityEngine.Random.Range(1, 4));
-            float side = 0f;
-            int previous = -1;
-            for (int v = 0; v < visits; v++)
+            bool Walk(int to)
             {
-                int tank = owned[UnityEngine.Random.Range(0, owned.Count)];
-                if (tank == previous && owned.Count > 1) tank = owned[(owned.IndexOf(tank) + 1) % owned.Count];
-                previous = tank;
-                float stand = tankX[tank] - 1.3f + UnityEngine.Random.Range(-0.3f, 0.5f);
-                if (v == 0)
-                {
-                    side = stand < 0f ? -1f : 1f;
-                    // Resif yatağının önünden yan koridora, oradan tankların önündeki geçide.
-                    Go(side * laneX, laneZ);
-                    Go(side * laneX, standZ);
-                }
-
-                Go(stand, standZ, UnityEngine.Random.Range(2.8f, 4.6f), false, true);
+                List<int> path = Path(here, to);
+                if (path == null) return false;
+                foreach (int node in path) walker.Steps.Add(new Step { Point = nodes[node] + side });
+                here = to;
+                return true;
             }
 
-            // Çıkış: yakın taraftaki koridordan kapıya.
-            Go(side * laneX, standZ);
-            Go(side * laneX, laneZ);
-            Go(0f, laneZ);
-            Go(0f, -wallZ + 0.2f);
-            Go(0f, -9.0f - outer);
-            Go(0f, -11.8f - outer);
+            void Stop(float wait, bool pay, bool look, Vector3 at)
+            {
+                Step step = walker.Steps[walker.Steps.Count - 1];
+                step.Wait = wait;
+                step.Pay = pay;
+                step.Look = look;
+                step.At = at;
+                walker.Steps[walker.Steps.Count - 1] = step;
+            }
+
+            // Kapının önünde öder.
+            if (!Walk(payNode)) return false;
+            Stop(1f, true, true, nodes[payNode] + Vector3.forward);
+
+            // Birkaç tankın önünde durur.
+            int visits = Mathf.Min(choices.Count, UnityEngine.Random.Range(2, 4));
+            for (int v = 0; v < visits; v++)
+            {
+                int pick = UnityEngine.Random.Range(0, choices.Count);
+                int spot = choices[pick];
+                choices.RemoveAt(pick);
+                if (viewNodes[spot] != here && Walk(viewNodes[spot]))
+                    Stop(UnityEngine.Random.Range(2.6f, 4.4f), false, true, viewLooks[spot]);
+            }
+
+            Walk(spawnNode);
 
             walker.Index = 0;
             walker.Wait = 0f;
             walker.Gold = gold;
             walker.Active = true;
             walker.Vanish = 0f;
-            walker.Body.position = Local(0f, -11.8f - outer);
+            walker.Body.position = Ground(nodes[spawnNode]);
             walker.Body.localScale = Vector3.one;
             walker.Body.gameObject.SetActive(true);
             return true;
@@ -184,19 +222,19 @@ namespace Tidebound
             {
                 walker.Wait -= deltaTime;
                 walker.Animator.SetFloat(SpeedId, 0f, 0.05f, deltaTime);
-                Face(walker, step.Look ? Vector3.forward : walker.Body.forward, deltaTime);
+                Face(walker, step.Look ? step.At - position : walker.Body.forward, deltaTime);
                 if (walker.Wait <= 0f) walker.Index++;
                 return;
             }
 
             if (toward.sqrMagnitude < 0.02f)
             {
-                walker.Body.position = new Vector3(step.Point.x, step.Point.y, step.Point.z);
+                walker.Body.position = Ground(step.Point);
                 if (step.Pay)
                 {
                     effects.FlyCoin(walker.Body.position + Vector3.up * 1.1f, pile, 0.55f, 1.2f);
                     Paid?.Invoke(walker.Gold);
-                    Face(walker, Vector3.forward, deltaTime * 10f);
+                    Face(walker, step.At - position, deltaTime * 10f);
                 }
 
                 if (step.Wait > 0f) walker.Wait = step.Wait;
@@ -206,8 +244,7 @@ namespace Tidebound
 
             Vector3 direction = toward.normalized;
             Vector3 next = Vector3.MoveTowards(position, new Vector3(step.Point.x, position.y, step.Point.z), WalkSpeed * deltaTime);
-            next.y = Mathf.MoveTowards(position.y, step.Point.y, 0.5f * deltaTime);
-            walker.Body.position = next;
+            walker.Body.position = Ground(next);
             Face(walker, direction, deltaTime);
             walker.Animator.SetFloat(SpeedId, 1f, 0.05f, deltaTime);
         }

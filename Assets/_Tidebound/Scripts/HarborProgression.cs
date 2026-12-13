@@ -115,6 +115,7 @@ namespace Tidebound
         [Tooltip("Ufuk adasındaki akvaryum: adadayken görev ve ipucu ondan gelir.")]
         [SerializeField] private Aquarium aquarium;
         [SerializeField] private DiveZone dive;
+        [SerializeField] private SubZone deep;
         [SerializeField] private Transform craneTarget;
         [SerializeField] private Transform squidCounterTarget;
 
@@ -563,7 +564,7 @@ namespace Tidebound
         private void Explain()
         {
             // Su altında yalnızca dalışın kendi bildirimleri çıkar; ödül bildirimi yüzeye dönünce gelir.
-            if (dive != null && dive.Diving) return;
+            if (dive != null && dive.Diving || deep != null && deep.Diving) return;
 
             bool reward = journal.HasReward;
             if (reward && !rewardTold)
@@ -693,6 +694,12 @@ namespace Tidebound
                 int price = harbor.PriceOf(next.Value);
                 text = $"Next: {Harbor.NameOf(next.Value)}  ({GoldText.Short(Mathf.Min(harbor.Gold, price))}/{GoldText.Short(price)} Gold)";
                 target = NextTarget(next.Value, price);
+            }
+            else if (deep != null && deep.Diving)
+            {
+                key = "deep";
+                text = deep.Goal;
+                target = null;
             }
             else if (dive != null && dive.Diving)
             {

@@ -13,12 +13,18 @@ namespace Tidebound.EditorTools
     public sealed partial class TideboundSceneBuilder
     {
         // Dalış iskelesinin ucundaki halka (kıyıdan güneye uzanan küçük tahta iskele).
-        private static readonly Vector3 DivePierRing = new Vector3(23.5f, DeckY, 29.6f + HorizonShift);
+        private const float DivePierX = 28.5f;
+        private static readonly Vector3 DivePierRing = new Vector3(DivePierX, DeckY, 29.6f + HorizonShift);
         // Satın alınınca iskelenin yanında beliren donanımın yeri.
-        private static readonly Vector3 DiveGearAt = new Vector3(26.0f, 1.1f, 35.3f + HorizonShift);
+        private static readonly Vector3 DiveGearAt = new Vector3(DivePierX + 2.5f, 1.1f, 35.3f + HorizonShift);
         private static readonly Vector3 DiveZoneAt = new Vector3(0f, -300f, 0f);
         private static readonly Vector3 DiveStart = new Vector3(0f, -5.4f, -31f);
         private static readonly Vector3 DiveExit = new Vector3(0f, -1.9f, -27f);
+
+        // Denizaltı bölgesi de bunları kullanır.
+        private CanvasGroup underwaterFade;
+        private DiveSound underwaterSound;
+        private Transform spearModel;
 
         private void BuildDivePier(Transform parent)
         {
@@ -228,15 +234,13 @@ namespace Tidebound.EditorTools
             pillar.transform.localScale = new Vector3(3.4f, 16f, 3.4f);
             RectTransform exitPrompt = KeyPrompt("CikisGosterge", zone, DiveZoneAt + DiveExit + new Vector3(0f, 1.2f, 0f), out RectTransform exitCap);
 
-            // ---- Dalıcı: oyuncunun modeli dalarken buraya taşınır; maske ve tüp dalıcıya aittir.
+            // ---- Dalıcı: oyuncunun modeli dalarken buraya taşınır ve dalış kıyafetini giyer.
             Transform diver = Empty("Dalici", zone, DiveStart).transform;
-            var diverKit = new MeshKit();
-            diverKit.Cylinder(palette["Yellow"], new Vector3(0f, -0.3f, -0.32f), 0.13f, 0.72f, 10, palette["Metal"]);
-            diverKit.Box(palette["Metal"], new Vector3(0f, 0.46f, -0.32f), new Vector3(0.09f, 0.09f, 0.09f));
-            diverKit.Box(palette["Navy"], new Vector3(0f, 0.62f, 0f), new Vector3(0.64f, 0.07f, 0.64f));
-            diverKit.Box(palette["Navy"], new Vector3(0f, 0.62f, 0.3f), new Vector3(0.46f, 0.2f, 0.06f));
-            diverKit.Box(palette["Teal"], new Vector3(0f, 0.62f, 0.335f), new Vector3(0.37f, 0.13f, 0.025f));
-            Part("DalisTakimi", diver, diverKit, default, false, "DiverGear");
+            var outfit = root.gameObject.AddComponent<DiveOutfit>();
+            Set(outfit, "parts", diverLook.Parts);
+            Set(outfit, "meshes", diverLook.Meshes);
+            Set(outfit, "suit", diverLook.Suit);
+            Set(outfit, "glass", diverLook.Glass);
 
             // Zıpkın tabancası: dalıcının elinde tutulur (DiveZone çalışırken yerleştirir); orijin tutulan yerdir, namlu +Y'dedir.
             Transform gun = Empty("ZipkinTabancasi", zone).transform;
@@ -260,52 +264,8 @@ namespace Tidebound.EditorTools
             var ballKit = new MeshKit();
             ballKit.Ball(palette["Bubble"], Vector3.zero, Vector3.one * 0.5f, 0.1f, 4);
             Mesh ballMesh = HarborAssets.Save("DiveBall", ballKit.ToMesh("DiveBall"));
-            Material snow = HarborAssets.Unlit("DiveSnow", new Color(0.82f, 0.96f, 1f));
-            ParticleSystem plankton = Particles("Plankton", zone, ballMesh, snow);
-            ParticleSystem.MainModule pm = plankton.main;
-            pm.playOnAwake = true;
-            pm.loop = true;
-            pm.prewarm = true;
-            pm.simulationSpace = ParticleSystemSimulationSpace.World;
-            pm.startLifetime = new ParticleSystem.MinMaxCurve(10f, 15f);
-            pm.startSpeed = 0f;
-            pm.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.13f);
-            pm.maxParticles = 420;
-            ParticleSystem.EmissionModule pe = plankton.emission;
-            pe.rateOverTime = 34f;
-            ParticleSystem.ShapeModule ps = plankton.shape;
-            ps.shapeType = ParticleSystemShapeType.Box;
-            ps.scale = new Vector3(38f, 18f, 38f);
-            ParticleSystem.NoiseModule noise = plankton.noise;
-            noise.enabled = true;
-            noise.strength = 0.35f;
-            noise.frequency = 0.25f;
-            noise.scrollSpeed = 0.15f;
-            ParticleSystem.VelocityOverLifetimeModule drift = plankton.velocityOverLifetime;
-            drift.enabled = true;
-            drift.space = ParticleSystemSimulationSpace.World;
-            drift.x = new ParticleSystem.MinMaxCurve(0.12f);
-            drift.y = new ParticleSystem.MinMaxCurve(-0.06f);
-            drift.z = new ParticleSystem.MinMaxCurve(0f);
-            ParticleSystem.SizeOverLifetimeModule snowSize = plankton.sizeOverLifetime;
-            snowSize.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.15f, 1f),
-                new Keyframe(0.85f, 1f), new Keyframe(1f, 0f)));
-
-            ParticleSystem bubbles = Particles("Baloncuklar", zone, ballMesh, palette["Bubble"]);
-            ParticleSystem.MainModule bm = bubbles.main;
-            bm.playOnAwake = true;
-            bm.loop = true;
-            bm.simulationSpace = ParticleSystemSimulationSpace.World;
-            bm.startLifetime = new ParticleSystem.MinMaxCurve(2.4f, 3.4f);
-            bm.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
-            bm.startSize = new ParticleSystem.MinMaxCurve(0.1f, 0.26f);
-            bm.gravityModifier = -0.09f;
-            bm.maxParticles = 80;
-            ParticleSystem.EmissionModule be = bubbles.emission;
-            be.rateOverTime = 0f;
-            ParticleSystem.ShapeModule bs = bubbles.shape;
-            bs.shapeType = ParticleSystemShapeType.Sphere;
-            bs.radius = 0.12f;
+            ParticleSystem plankton = MarineSnow(zone, ballMesh, HarborAssets.Unlit("DiveSnow", new Color(0.82f, 0.96f, 1f)));
+            ParticleSystem bubbles = ZoneBubbles(zone, ballMesh, palette["Bubble"]);
 
             // ---- Balıklar.
             Transform fishRoot = Empty("Baliklar", zone).transform;
@@ -462,53 +422,7 @@ namespace Tidebound.EditorTools
             healthPanel.gameObject.SetActive(false);
 
             // ---- Kontroller: dalış sürerken sağ üst köşede küçük bir liste.
-            var controlsObject = new GameObject("DalisKontrol", typeof(RectTransform));
-            controlsObject.transform.SetParent(root, false);
-            var controlsCanvas = controlsObject.AddComponent<Canvas>();
-            controlsCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            controlsCanvas.sortingOrder = 11;
-            var controlsScaler = controlsObject.AddComponent<CanvasScaler>();
-            controlsScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            controlsScaler.referenceResolution = new Vector2(1920f, 1080f);
-            controlsScaler.matchWidthOrHeight = 0.5f;
-            Image controlsPanel = ui.Image("Panel", controlsObject.transform, new Vector2(1f, 1f), new Vector2(-28f, -28f), new Vector2(318f, 292f), ui.Panel,
-                HarborUi.Ink);
-            Color capColor = new Color(0.96f, 0.97f, 1f);
-            Color capInk = new Color(0.08f, 0.15f, 0.25f);
-
-            // Tuş kapağı: açık renkli yuvarlak köşeli kutu ve üstünde koyu harf.
-            void KeyCap(string text, float x, float y, float width, float font)
-            {
-                Image cap = ui.Image("Tus_" + text, controlsPanel.transform, new Vector2(0f, 1f), new Vector2(x, -y), new Vector2(width, 44f), ui.Panel, capColor);
-                var letter = ui.Text("Harf", cap.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width - 6f, 40f), text, font, capInk);
-                HarborUi.Fit(letter, 16f);
-            }
-
-            void Label(string text, float x, float y)
-            {
-                var label = ui.Text("Yazi_" + text, controlsPanel.transform, new Vector2(0f, 1f), new Vector2(x, -y - 2f), new Vector2(318f - x - 10f, 40f), text,
-                    30f, Color.white, TMPro.TextAlignmentOptions.Left);
-                HarborUi.Fit(label, 18f);
-            }
-
-            const float rowGap = 54f;
-            float top = 16f;
-            for (int k = 0; k < 4; k++) KeyCap("WASD"[k].ToString(), 16f + k * 48f, top, 44f, 30f);
-            Label("Swim", 214f, top);
-            KeyCap("Space", 16f, top + rowGap, 100f, 26f);
-            Label("Swim up", 128f, top + rowGap);
-            KeyCap("Shift", 16f, top + rowGap * 2f, 100f, 26f);
-            Label("Swim down", 128f, top + rowGap * 2f);
-
-            // Fare: gövde, sol tuş vurgulu.
-            float mouseY = top + rowGap * 3f;
-            ui.Image("Fare", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(26f, -mouseY), new Vector2(34f, 44f), ui.Panel, capColor);
-            ui.Image("FareSol", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(26f, -mouseY), new Vector2(17f, 21f), ui.Panel, HarborHud.GoldColor);
-            ui.Image("FareCizgi", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(42.5f, -mouseY), new Vector2(2f, 21f), ui.Panel, capInk);
-            Label("Throw harpoon", 74f, mouseY);
-            KeyCap("J", 16f, top + rowGap * 4f, 44f, 30f);
-            Label("Journal", 74f, top + rowGap * 4f);
-            controlsObject.SetActive(false);
+            GameObject controlsObject = BuildDiveControls("DalisKontrol", root, false);
 
             // ---- Karartma: dalışa girerken ve çıkarken ekranı örter.
             var fadeObject = new GameObject("DalisKarartma", typeof(RectTransform));
@@ -531,6 +445,10 @@ namespace Tidebound.EditorTools
             // ---- Sesler ve ana denetleyici.
             var diveSound = root.gameObject.AddComponent<DiveSound>();
             Set(diveSound, "sounds", sounds);
+
+            underwaterFade = fade;
+            underwaterSound = diveSound;
+            spearModel = spearRoot;
 
             var component = root.gameObject.AddComponent<DiveZone>();
             Set(component, "harbor", harbor);
@@ -568,14 +486,158 @@ namespace Tidebound.EditorTools
             Set(component, "upperArmLeft", Bone(playerModel, "upperarm.l"));
             Set(component, "lowerArmLeft", Bone(playerModel, "lowerarm.l"));
             Set(component, "handLeft", Bone(playerModel, "handslot.l"));
+            Set(component, "outfit", outfit);
+            Set(component, "thighRight", Bone(playerModel, "upperleg.r"));
+            Set(component, "thighLeft", Bone(playerModel, "upperleg.l"));
+            Set(component, "shinRight", Bone(playerModel, "lowerleg.r"));
+            Set(component, "footRight", Bone(playerModel, "foot.r"));
+            Set(component, "toesRight", Bone(playerModel, "toes.r"));
+            Set(component, "shinLeft", Bone(playerModel, "lowerleg.l"));
+            Set(component, "footLeft", Bone(playerModel, "foot.l"));
+            Set(component, "toesLeft", Bone(playerModel, "toes.l"));
             Set(component, "rockCenters", dive.RockCenters.ToArray());
             Set(component, "rockRadii", dive.RockRadii.ToArray());
             Set(component, "controls", controlsObject);
+            Set(component, "crosshair", (RectTransform)controlsObject.transform.Find("Nisan"));
             Set(component, "fade", fade);
 
             Set(aquarium, "diveTarget", Marker(targets, "Hedef_Dalis", DivePierRing + Vector3.up * 3.4f));
             Set(aquarium, "diveGear", gear);
             return component;
+        }
+
+        /// <summary>Su altında süzülen deniz karı.</summary>
+        private ParticleSystem MarineSnow(Transform zone, Mesh ball, Material material)
+        {
+            ParticleSystem plankton = Particles("Plankton", zone, ball, material);
+            ParticleSystem.MainModule pm = plankton.main;
+            pm.playOnAwake = true;
+            pm.loop = true;
+            pm.prewarm = true;
+            pm.simulationSpace = ParticleSystemSimulationSpace.World;
+            pm.startLifetime = new ParticleSystem.MinMaxCurve(10f, 15f);
+            pm.startSpeed = 0f;
+            pm.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.13f);
+            pm.maxParticles = 420;
+            ParticleSystem.EmissionModule pe = plankton.emission;
+            pe.rateOverTime = 34f;
+            ParticleSystem.ShapeModule ps = plankton.shape;
+            ps.shapeType = ParticleSystemShapeType.Box;
+            ps.scale = new Vector3(38f, 18f, 38f);
+            ParticleSystem.NoiseModule noise = plankton.noise;
+            noise.enabled = true;
+            noise.strength = 0.35f;
+            noise.frequency = 0.25f;
+            noise.scrollSpeed = 0.15f;
+            ParticleSystem.VelocityOverLifetimeModule drift = plankton.velocityOverLifetime;
+            drift.enabled = true;
+            drift.space = ParticleSystemSimulationSpace.World;
+            drift.x = new ParticleSystem.MinMaxCurve(0.12f);
+            drift.y = new ParticleSystem.MinMaxCurve(-0.06f);
+            drift.z = new ParticleSystem.MinMaxCurve(0f);
+            ParticleSystem.SizeOverLifetimeModule snowSize = plankton.sizeOverLifetime;
+            snowSize.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.15f, 1f),
+                new Keyframe(0.85f, 1f), new Keyframe(1f, 0f)));
+            return plankton;
+        }
+
+        private ParticleSystem ZoneBubbles(Transform zone, Mesh ball, Material material)
+        {
+            ParticleSystem bubbles = Particles("Baloncuklar", zone, ball, material);
+            ParticleSystem.MainModule bm = bubbles.main;
+            bm.playOnAwake = true;
+            bm.loop = true;
+            bm.simulationSpace = ParticleSystemSimulationSpace.World;
+            bm.startLifetime = new ParticleSystem.MinMaxCurve(2.4f, 3.4f);
+            bm.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
+            bm.startSize = new ParticleSystem.MinMaxCurve(0.1f, 0.26f);
+            bm.gravityModifier = -0.09f;
+            bm.maxParticles = 80;
+            ParticleSystem.EmissionModule be = bubbles.emission;
+            be.rateOverTime = 0f;
+            ParticleSystem.ShapeModule bs = bubbles.shape;
+            bs.shapeType = ParticleSystemShapeType.Sphere;
+            bs.radius = 0.12f;
+            return bubbles;
+        }
+
+        /// <summary>Su altında sağ üst köşede duran tuş listesi.</summary>
+        private GameObject BuildDiveControls(string name, Transform parent, bool submarine)
+        {
+            var controlsObject = new GameObject(name, typeof(RectTransform));
+            controlsObject.transform.SetParent(parent, false);
+            var controlsCanvas = controlsObject.AddComponent<Canvas>();
+            controlsCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            controlsCanvas.sortingOrder = 11;
+            var controlsScaler = controlsObject.AddComponent<CanvasScaler>();
+            controlsScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            controlsScaler.referenceResolution = new Vector2(1920f, 1080f);
+            controlsScaler.matchWidthOrHeight = 0.5f;
+            Image controlsPanel = ui.Image("Panel", controlsObject.transform, new Vector2(1f, 1f), new Vector2(-28f, -28f), new Vector2(318f, submarine ? 416f : 292f), ui.Panel,
+                HarborUi.Ink);
+            Color capColor = new Color(0.96f, 0.97f, 1f);
+            Color capInk = new Color(0.08f, 0.15f, 0.25f);
+
+            // Tuş kapağı: açık renkli yuvarlak köşeli kutu ve üstünde koyu harf.
+            void KeyCap(string text, float x, float y, float width, float font)
+            {
+                Image cap = ui.Image("Tus_" + text, controlsPanel.transform, new Vector2(0f, 1f), new Vector2(x, -y), new Vector2(width, 44f), ui.Panel, capColor);
+                var letter = ui.Text("Harf", cap.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width - 6f, 40f), text, font, capInk);
+                HarborUi.Fit(letter, 16f);
+            }
+
+            void Label(string text, float x, float y)
+            {
+                var label = ui.Text("Yazi_" + text, controlsPanel.transform, new Vector2(0f, 1f), new Vector2(x, -y - 2f), new Vector2(318f - x - 10f, 40f), text,
+                    30f, Color.white, TMPro.TextAlignmentOptions.Left);
+                HarborUi.Fit(label, 18f);
+            }
+
+            const float rowGap = 54f;
+            float top = 16f;
+            for (int k = 0; k < 4; k++) KeyCap("WASD"[k].ToString(), 16f + k * 48f, top, 44f, 30f);
+            Label(submarine ? "Drive" : "Swim", 214f, top);
+            KeyCap("Space", 16f, top + rowGap, 100f, 26f);
+            Label(submarine ? "Rise" : "Swim up", 128f, top + rowGap);
+            KeyCap("Shift", 16f, top + rowGap * 2f, 100f, 26f);
+            Label(submarine ? "Dive" : "Swim down", 128f, top + rowGap * 2f);
+
+            // Fare: gövde, sol tuş vurgulu.
+            float mouseY = top + rowGap * 3f;
+            ui.Image("Fare", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(26f, -mouseY), new Vector2(34f, 44f), ui.Panel, capColor);
+            ui.Image("FareSol", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(26f, -mouseY), new Vector2(17f, 21f), ui.Panel, HarborHud.GoldColor);
+            ui.Image("FareCizgi", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(42.5f, -mouseY), new Vector2(2f, 21f), ui.Panel, capInk);
+            Label("Look & shoot", 74f, mouseY);
+            KeyCap("J", 16f, top + rowGap * 4f, 44f, 30f);
+            Label("Journal", 74f, top + rowGap * 4f);
+            if (submarine)
+            {
+                KeyCap("F", 16f, top + rowGap * 5f, 44f, 30f);
+                Label("Headlight", 74f, top + rowGap * 5f);
+                KeyCap("E", 16f, top + rowGap * 6f, 44f, 30f);
+                Label("Hold to surface", 74f, top + rowGap * 6f);
+                // Basılı tuttukça dolan şerit (genişliğini SubZone ayarlar).
+                ui.Image("YuzeyZemin", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(16f, -(top + rowGap * 6f + 54f)), new Vector2(286f, 8f),
+                    ui.Panel, new Color(1f, 1f, 1f, 0.18f));
+                ui.Image("YuzeyDolum", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(16f, -(top + rowGap * 6f + 54f)), new Vector2(0f, 8f),
+                    ui.Panel, HarborHud.GoldColor);
+            }
+
+            if (submarine)
+            {
+                // Altta ortada derinlik ve yön (yazıyı SubZone günceller).
+                Image depth = ui.Image("Derinlik", controlsObject.transform, new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(430f, 56f), ui.Panel,
+                    HarborUi.Ink);
+                var reading = ui.Text("Yazi", depth.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(410f, 48f), "Depth 0 m", 32f, Color.white);
+                HarborUi.Fit(reading, 20f);
+            }
+
+            // Nişan: ekranın ortasında küçük bir nokta.
+            Image aim = ui.Image("Nisan", controlsObject.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(16f, 16f), ui.Disc, HarborUi.Ink);
+            ui.Image("Nokta", aim.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(9f, 9f), ui.Disc, Color.white);
+
+            controlsObject.SetActive(false);
+            return controlsObject;
         }
 
         /// <summary>Üstünde "E" tuşu olan küçük dünya göstergesi.</summary>
