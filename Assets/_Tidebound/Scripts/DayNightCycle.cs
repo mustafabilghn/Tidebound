@@ -36,8 +36,6 @@ namespace Tidebound
         [SerializeField] private GameObject nightOnly;
         [Tooltip("Yalnızca gündüz görünenler (kelebekler).")]
         [SerializeField] private GameObject[] dayOnly = new GameObject[0];
-        [Tooltip("Ufuktaki fenerin dönen ışığı.")]
-        [SerializeField] private Transform beam;
 
         [Header("Süreler (sn)")]
         [SerializeField, Min(1f)] private float daySeconds = 130f;
@@ -95,7 +93,6 @@ namespace Tidebound
         {
             time = Mathf.Repeat(time + Time.deltaTime, Total);
             Apply();
-            if (beam != null) beam.Rotate(0f, 26f * Time.deltaTime, 0f, Space.World);
         }
 
         private void OnDisable()

@@ -30,9 +30,12 @@ namespace Tidebound
         {
             public Vector2 center;
             public float radius;
+            /// <summary>Akvaryum engelleri için: hangi bölümle gelir.</summary>
+            public int room;
 
-            public Blocker(float x, float z, float radius)
+            public Blocker(float x, float z, float radius, int room = 0)
             {
+                this.room = room;
                 center = new Vector2(x, z);
                 this.radius = radius;
             }
@@ -60,9 +63,11 @@ namespace Tidebound
             public Vector2 a;
             public Vector2 b;
             public float half;
+            public int room;
 
-            public Wall(Vector2 a, Vector2 b, float half)
+            public Wall(Vector2 a, Vector2 b, float half, int room = 0)
             {
+                this.room = room;
                 this.a = a;
                 this.b = b;
                 this.half = half;
@@ -82,9 +87,11 @@ namespace Tidebound
             public float low;
             public float high;
             public float hump;
+            public int room;
 
-            public Slope(Vector2 from, Vector2 to, float half, float low, float high, float hump)
+            public Slope(Vector2 from, Vector2 to, float half, float low, float high, float hump, int room = 0)
             {
+                this.room = room;
                 this.from = from;
                 this.to = to;
                 this.half = half;
@@ -98,6 +105,8 @@ namespace Tidebound
         [SerializeField] private Wall[] hallWalls = new Wall[0];
         [SerializeField] private Blocker[] hallCircles = new Blocker[0];
         [SerializeField] private Slope[] hallSlopes = new Slope[0];
+        [Tooltip("İnşaat ipleri: akvaryum açıkken, bölümü henüz kurulmamış olanlar kapalıdır.")]
+        [SerializeField] private Wall[] hallClosed = new Wall[0];
 
         // Oyun sırasında beliren engeller (sandık, kasiyer).
         private readonly System.Collections.Generic.List<Blocker> added = new System.Collections.Generic.List<Blocker>();
@@ -121,8 +130,12 @@ namespace Tidebound
         public bool ShipyardOpen { get; set; }
         public bool SubOpen { get; set; }
 
-        /// <summary>Salon kurulana kadar alan boştur: duvarlar, tanklar ve yükselen zemin ancak salonla gelir.</summary>
-        public bool HallOpen { get; set; }
+        /// <summary>
+        /// Akvaryumun kurulmuş bölüm sayısı (0: salon yok). Duvarlar, tanklar ve yükselen zemin yalnız kurulan bölümlerle
+        /// gelir; kurulmamış bölümler inşaat ipiyle kapalıdır.
+        /// </summary>
+        public int HallRooms { get; set; }
+        public bool HallOpen => HallRooms > 0;
 
         /// <summary>Verilen noktada zeminin ana seviyeden ne kadar yüksek olduğu (ada kıyısı ve akvaryumun döşemeleri).</summary>
         public float Rise(Vector3 point)
@@ -145,6 +158,7 @@ namespace Tidebound
             if (!HallOpen) return extra;
             foreach (Slope slope in hallSlopes)
             {
+                if (slope.room >= HallRooms) continue;
                 Vector2 along = slope.to - slope.from;
                 float length = along.magnitude;
                 if (length < 0.001f) continue;
@@ -158,8 +172,9 @@ namespace Tidebound
             return extra;
         }
 
-        public void ConfigureHall(Wall[] walls, Blocker[] circles, Slope[] slopes)
+        public void ConfigureHall(Wall[] walls, Blocker[] circles, Slope[] slopes, Wall[] closed)
         {
+            hallClosed = closed;
             hallWalls = walls;
             hallCircles = circles;
             hallSlopes = slopes;
@@ -241,8 +256,12 @@ namespace Tidebound
             foreach (Blocker blocker in added) point = PushOut(point, blocker, radius);
             if (HallOpen)
             {
-                foreach (Blocker blocker in hallCircles) point = PushOut(point, blocker, radius);
-                foreach (Wall wall in hallWalls) point = PushOutWall(point, wall, radius);
+                foreach (Blocker blocker in hallCircles)
+                    if (blocker.room < HallRooms) point = PushOut(point, blocker, radius);
+                foreach (Wall wall in hallWalls)
+                    if (wall.room < HallRooms) point = PushOutWall(point, wall, radius);
+                foreach (Wall wall in hallClosed)
+                    if (wall.room >= HallRooms) point = PushOutWall(point, wall, radius);
             }
 
             result = point;

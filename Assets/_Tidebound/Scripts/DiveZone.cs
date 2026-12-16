@@ -22,6 +22,9 @@ namespace Tidebound
         }
 
         private const float RingRadius = 1.0f;
+        // E bu kadar saniye basılı tutulursa dalıcı oradan yüzeye çıkar (halkaya dönmek gerekmez).
+        private const float SurfaceHold = 1.2f;
+        private const float SurfaceBarWidth = 286f;
         private const float PromptReach = 2.6f;
         private const float FadeSeconds = 0.7f;
         private const float ReadyBubbles = 4.5f;
@@ -37,6 +40,7 @@ namespace Tidebound
         [SerializeField] private Harbor harbor;
         [SerializeField] private HarborJournal journal;
         [SerializeField] private Aquarium aquarium;
+        [SerializeField] private FishOrders orders;
         [SerializeField] private HarborPlayer player;
         [SerializeField] private HarborCamera cameraRig;
         [SerializeField] private Camera view;
@@ -74,6 +78,8 @@ namespace Tidebound
         [SerializeField] private GameObject controls;
         [Tooltip("Ekranın ortasındaki nişan noktası.")]
         [SerializeField] private RectTransform crosshair;
+        [Tooltip("E basılı tutuldukça dolan yüzeye çıkış şeridi.")]
+        [SerializeField] private RectTransform surfaceFill;
         [Tooltip("Zıpkın tabancası: dalıcının elinde tutulur, imlecin gösterdiği yere döner.")]
         [SerializeField] private Transform gun;
         [SerializeField] private Transform muzzle;
@@ -111,6 +117,8 @@ namespace Tidebound
         private float tilt = 5f;
         private ChaseLook look;
         private float bubbleIn = ReadyBubbles;
+        private bool holding;
+        private float held;
         private int shots;
         private bool tipTold;
         private bool gearTold;
@@ -144,6 +152,10 @@ namespace Tidebound
         {
             get
             {
+                string wanted = orders.Wanted(false);
+                if (wanted.Length > 0) return $"Mission: catch {wanted}";
+                if (orders.Ready) return "Mission complete! Surface and claim it at the Dive Missions board";
+
                 string nightName = null;
                 bool night = DiveFish.Night >= 0.45f;
                 foreach (DiveFish fish in DiveFish.All)
@@ -285,6 +297,7 @@ namespace Tidebound
             player.Striding = false;
             sounds.PlayDive(entry.position);
             effects.Splash(entry.position, 16);
+            diveSound.Deep = false;
             diveSound.Active = true;
             phase = Phase.GoingDown;
         }
@@ -318,6 +331,8 @@ namespace Tidebound
             var worldCenters = new Vector3[rockCenters.Length];
             for (int i = 0; i < worldCenters.Length; i++) worldCenters[i] = zone.TransformPoint(rockCenters[i]);
             DiveRocks.Set(worldCenters, rockRadii);
+            // Kıyıda deniz tabanı duvar gibi yükselir; balıklar dalıcının sınırının biraz içinde kalır.
+            DiveFish.SetBasin(zone.position, radius - 4f);
             DiveFish.Lit = true;
             Transform model = player.Model;
             modelParent = model.parent;
@@ -355,6 +370,9 @@ namespace Tidebound
             look.Begin(yaw, cameraPitch, diver.position, cameraDistance);
             DiveFish.Diver = diver;
             DiveFish.DiverSpeed = 0f;
+            holding = false;
+            held = 0f;
+            SurfaceBar(0f);
             shots = 0;
             harpoon.Clear();
             controls.SetActive(true);
@@ -383,6 +401,7 @@ namespace Tidebound
             underwater = false;
             zone.gameObject.SetActive(false);
             DiveFish.Diver = null;
+            DiveFish.SetBasin(Vector3.zero, 0f);
             diveSound.Active = false;
             look.End();
             cameraRig.Release();
@@ -468,6 +487,7 @@ namespace Tidebound
             Bubbles(deltaTime, speed);
             Hunt(deltaTime, aiming);
             Exit();
+            HoldToSurface(deltaTime);
         }
 
         // Altına bakar: taban yoksa çok derin sayılır.
@@ -497,7 +517,7 @@ namespace Tidebound
         }
 
         // Yalnızca günlükte henüz bulunmamış türler vurulabilir; bildik balıklar rahat yüzer.
-        private bool WantsSpearing(DiveFish fish) => fish.Species >= 0 && !journal.IsDiscovered(fish.Species);
+        private bool WantsSpearing(DiveFish fish) => fish.Species >= 0 && (!journal.IsDiscovered(fish.Species) || orders.Wants(fish.Species));
 
         private void OnFired(Vector3 at)
         {
@@ -518,6 +538,7 @@ namespace Tidebound
             diveSound.Miss();
             bubbles.transform.position = at;
             bubbles.Emit(Random.Range(3, 6));
+            DiveFish.Alarm(at);
         }
 
         private void OnHit(DiveFish fish)
@@ -528,6 +549,7 @@ namespace Tidebound
             diveSound.Strike();
             bubbles.transform.position = at;
             bubbles.Emit(10);
+            DiveFish.Alarm(at, fish);
 
             if (!fish.Damage(1))
             {
@@ -540,11 +562,22 @@ namespace Tidebound
 
             barFish = null;
             fish.Catch(28f);
+            bool known = journal.IsDiscovered(found);
             harbor.FoundSpecial((SpeciesId)found, at);
             diveSound.Discovered();
             effects.Sparkle(at, 30);
             bubbles.Emit(14);
-            hud.Toast($"Discovered: {FishSpecies.NameOf(found)}! Open the journal (J) to claim your reward", 5f);
+            if (known)
+            {
+                // Bulunmuş tür yalnız sipariş için vurulur.
+                hud.Toast(orders.Record(found) ?? $"Caught: {FishSpecies.NameOf(found)}!", 4f);
+                return;
+            }
+
+            string tank = aquarium.OpenTankFor(found);
+            hud.Toast(tank != null
+                ? $"Caught: {FishSpecies.NameOf(found)}! It moves into the {tank}. Claim your reward in the journal (J)"
+                : $"Discovered: {FishSpecies.NameOf(found)}! Open the journal (J) to claim your reward", 5f);
         }
 
         // Vurulan balığın üstündeki can çubuğu.
@@ -631,6 +664,30 @@ namespace Tidebound
         }
 
         // ---------------------------------------------------------------- Çıkış
+
+        // E her yerden basılı tutulunca yüzeye çıkılır; iskelede basılan E sayılmaz (basış dipteyken başlamalı).
+        private void HoldToSurface(float deltaTime)
+        {
+            if (phase != Phase.Diving) return;
+            Keyboard keys = Keyboard.current;
+            if (keys == null || HarborPlayer.InputBlocked || !keys.eKey.isPressed) holding = false;
+            else if (keys.eKey.wasPressedThisFrame) holding = true;
+
+            held = holding ? held + deltaTime : 0f;
+            SurfaceBar(held / SurfaceHold);
+            if (held < SurfaceHold) return;
+            holding = false;
+            held = 0f;
+            SurfaceBar(0f);
+            exitPrompt.SetActive(false);
+            sounds.PlayDive(entry.position);
+            phase = Phase.ComingUp;
+        }
+
+        private void SurfaceBar(float amount)
+        {
+            surfaceFill.sizeDelta = new Vector2(SurfaceBarWidth * Mathf.Clamp01(amount), surfaceFill.sizeDelta.y);
+        }
 
         private void Exit()
         {

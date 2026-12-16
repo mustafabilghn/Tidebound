@@ -145,6 +145,21 @@ namespace Tidebound
             for (int slot = 0; slot < FishSpecies.PageStart(3) + 1; slot++) state[slot] = Claimed;
             Refresh();
         }
+
+        /// <summary>Yalnızca editörde, deneme için: bütün türler bulunmuş ve ödülü alınmış sayılır.</summary>
+        public void TestDiscoverAll()
+        {
+            for (int slot = 0; slot < state.Length; slot++) state[slot] = Claimed;
+            Refresh();
+        }
+
+        /// <summary>Yalnızca editörde, deneme için: dalış bölgesinde bulunan her tür (ilk beş sayfa) yakalanmış ve ödülü alınmış sayılır; dev kalamar derindedir, hariç.</summary>
+        public void TestDiscoverDive()
+        {
+            for (int slot = 0; slot < FishSpecies.PageStart(5); slot++)
+                if (slot != (int)SpeciesId.GiantSquid) state[slot] = Claimed;
+            Refresh();
+        }
 #endif
 
         // ---------------------------------------------------------------- Keşif
@@ -344,8 +359,6 @@ namespace Tidebound
                 if (current > Unseen) seen++;
                 int reward = harbor.Config.speciesReward[slot];
                 string unseen = !open ? "Locked" : FishSpecies.IsStarter(slot) ? "First catch" : $"{GoldText.Short(reward)} Gold";
-                string hint = FishSpecies.HintOf(slot);
-                if (open && hint != null) unseen = $"{hint}\n{unseen}";
                 string done = reward > 0 ? "Collected" : "Discovered";
                 cards[i].Apply(current == Unseen ? silhouettes[slot] : icons[slot], FishSpecies.NameOf(slot), current, unseen, done, reward);
             }

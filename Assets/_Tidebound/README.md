@@ -238,8 +238,15 @@ içinde kurulur; fare tıklamaları için sahneye bir `EventSystem` ve tuvale `G
 
 Döngü yaklaşık 4 dakikadır: 130 sn gündüz, 24 sn gün batımı, 80 sn gece, 20 sn şafak. Ayarlar sahnedeki `Liman`
 nesnesinin `Day Night Cycle` bileşenindedir; `Start At` ile döngünün istenen anından başlanır (0 sabah, 0,7 gece).
-Gece fenerler, pencere, ampul dizileri, tekne lambaları, şamandıralar ve ufuktaki fener yanar; ateş böcekleri ve
+Gece fenerler, pencere, ampul dizileri, tekne lambaları ve şamandıralar yanar; ateş böcekleri ve
 cırcır böcekleri çıkar. Işık lekeleri `Shaders/Glow.shader` ile çizilir; gerçek ışık yalnızca oyuncudadır.
+
+## Deniz feneri
+
+Ufuk adasındaki fener başta sönüktür. Night Waters tankı açılınca dibinde satın alma noktası belirir; üç kademe
+sırayla alınır: Lighthouse Lamp (400k, ziyaretçi ve gelir +%20), Lighthouse Lens (250k, toplam +%40), Grand Beacon
+(600k, toplam +%70). Fiyatlar ve oranlar `Data/HarborConfig` içindedir (`lighthousePrices`, `lighthouseBonus`).
+Işık `Scripts/LighthouseBeacon.cs` ile çizilir.
 
 ## Sesler ve canlılar
 

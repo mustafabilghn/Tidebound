@@ -23,6 +23,7 @@ namespace Tidebound.EditorTools
         private static readonly Vector2 Middle = new Vector2(0.5f, 0.5f);
 
         private HarborJournal journal;
+        private Sprite[] speciesIcons;
 
         private void BuildJournal()
         {
@@ -34,6 +35,7 @@ namespace Tidebound.EditorTools
             eventSystem.transform.SetParent(null);
 
             Sprite[] icons = JournalArt.SpeciesIcons(out Sprite[] silhouettes);
+            speciesIcons = icons;
             Sprite hex = JournalArt.Hex();
             Sprite pill = JournalArt.Pill();
             Sprite check = JournalArt.Check();

@@ -19,7 +19,8 @@ namespace Tidebound.EditorTools
             Shipyard,
             Island,
             Dive,
-            Submarine
+            Submarine,
+            AllFish
         }
 
         private const string Key = HarborSave.TestStartKey;
@@ -29,9 +30,12 @@ namespace Tidebound.EditorTools
         private const string RestaurantMenu = "Tidebound/Test - Restorandan Başla";
         private const string ShipyardMenu = "Tidebound/Test - Tersaneden Başla";
         private const string IslandMenu = "Tidebound/Test - Ufuk Adası'ndan Başla (Akvaryum)";
-        private const string DiveMenu = "Tidebound/Test - Dalış İstasyonundan Başla";
+        private const string DiveMenu = "Tidebound/Test - Dalıştaki Tüm Balıklar Yakalanmış (Ufuk Adası)";
         private const string SubMenu = "Tidebound/Test - Denizaltıdan Başla";
+        private const string AllFishMenu = "Tidebound/Test - Tüm Balıklar Bulunmuş, Denizaltı Hazır (Ufuk Adası)";
         private const string GoldMenu = "Tidebound/Test - 10k Altın Ekle (Play'de)";
+        private const string BigGoldMenu = "Tidebound/Test - 100k Altın Ekle (Play'de)";
+        private const string MillionMenu = "Tidebound/Test - 1M Altın Ekle (Play'de)";
         private const string NightMenu = "Tidebound/Test - Geceye Geç (Play'de)";
         // Restoran denemesinde mutfak boş tezgâhla başlamasın.
         private const int StartingStock = 12;
@@ -97,11 +101,31 @@ namespace Tidebound.EditorTools
         [MenuItem(SubMenu, true)]
         private static bool ShowSub() => Show(SubMenu, Place.Submarine);
 
+        [MenuItem(AllFishMenu, priority = 47)]
+        private static void ToggleAllFish() => Toggle(Place.AllFish);
+
+        [MenuItem(AllFishMenu, true)]
+        private static bool ShowAllFish() => Show(AllFishMenu, Place.AllFish);
+
         [MenuItem(GoldMenu, priority = 60)]
         private static void AddGold()
         {
             var harbor = Object.FindFirstObjectByType<Harbor>();
             if (harbor != null) harbor.AddBonus(10000);
+        }
+
+        [MenuItem(BigGoldMenu, priority = 60)]
+        private static void AddBigGold()
+        {
+            var harbor = Object.FindFirstObjectByType<Harbor>();
+            if (harbor != null) harbor.AddBonus(100000);
+        }
+
+        [MenuItem(MillionMenu, priority = 60)]
+        private static void AddMillion()
+        {
+            var harbor = Object.FindFirstObjectByType<Harbor>();
+            if (harbor != null) harbor.AddBonus(1000000);
         }
 
         [MenuItem(NightMenu, priority = 61)]
@@ -113,6 +137,8 @@ namespace Tidebound.EditorTools
         }
 
         [MenuItem(GoldMenu, true)]
+        [MenuItem(BigGoldMenu, true)]
+        [MenuItem(MillionMenu, true)]
         [MenuItem(NightMenu, true)]
         private static bool WhilePlaying() => EditorApplication.isPlaying;
 
@@ -159,11 +185,16 @@ namespace Tidebound.EditorTools
                 // Satın alma sesleri aynı anda çalmasın.
                 AudioListener.volume = 0f;
                 muteUntil = EditorApplication.timeSinceStartup + 1.5;
-                if (place == Place.Island || place == Place.Dive || place == Place.Submarine)
+                if (place == Place.Island || place == Place.Dive || place == Place.Submarine || place == Place.AllFish)
                 {
                     harbor.TestSkipTo(UpgradeId.ShipFunnel);
                     var journal = Object.FindFirstObjectByType<HarborJournal>();
-                    if (journal != null) journal.TestDiscover();
+                    if (journal != null)
+                    {
+                        journal.TestDiscover();
+                        if (place == Place.Dive) journal.TestDiscoverDive();
+                        if (place == Place.AllFish) journal.TestDiscoverAll();
+                    }
                 }
                 else if (place == Place.Shipyard)
                 {
@@ -196,7 +227,7 @@ namespace Tidebound.EditorTools
             AudioListener.volume = 1f;
 
             // Ufuk adasında gemi bitince oyuncu adanın iskelesine konur.
-            if (place == Place.Island || place == Place.Dive || place == Place.Submarine)
+            if (place == Place.Island || place == Place.Dive || place == Place.Submarine || place == Place.AllFish)
             {
                 var steamer = Object.FindFirstObjectByType<SteamerBuild>();
                 var voyage = Object.FindFirstObjectByType<ShipVoyage>();
@@ -211,14 +242,18 @@ namespace Tidebound.EditorTools
                 if (place == Place.Dive)
                 {
                     var aquarium = Object.FindFirstObjectByType<Aquarium>();
-                    if (aquarium != null) aquarium.TestOwnDive();
+                    if (aquarium != null) aquarium.TestOwnHall();
+                    // İlk tank (Coral Reef 40k) hemen alınabilsin: gelir ilk tank açılınca başlar.
+                    harbor.AddBonus(50000);
                     // Dalış iskelesinin ortası, halkanın hemen gerisi.
                     player.transform.position = new Vector3(28.5f, 0.62f, 31.4f + TideboundSceneBuilder.HorizonShift);
                 }
-                else if (place == Place.Submarine)
+                else if (place == Place.Submarine || place == Place.AllFish)
                 {
                     var aquarium = Object.FindFirstObjectByType<Aquarium>();
                     if (aquarium != null) aquarium.TestOwnSub();
+                    // Bütün türler bulunmuş: sıradaki tanklar yalnız parayla alınır.
+                    if (place == Place.AllFish) harbor.AddBonus(100000);
                     // Denizaltı iskelesinin ortası, halkanın hemen gerisi.
                     player.transform.position = new Vector3(-1.8f, 0.62f, 31.4f + TideboundSceneBuilder.HorizonShift);
                 }

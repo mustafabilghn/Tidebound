@@ -111,14 +111,28 @@ namespace Tidebound.EditorTools
         }
 
         /// <summary>
-        /// Akvaryumun gece ışıkları: her tank içten parlar (ışığı kendi kökündedir), yapıyla gelenler fenerler, duvar
-        /// lambaları, ampul dizisi ve fıskiyedir.
+        /// Akvaryumun gece ışıkları: her tank içten parlar (ışığı kendi kökündedir); fenerler, ampul dizileri ve fıskiye
+        /// ışığı kendi bölümünün kabuğundadır, o bölümle birlikte gelir.
         /// </summary>
-        private void GrandLights(Transform shell, Transform[] tanks, AquariumArt art, Dictionary<string, Bounds> bounds)
+        private void GrandLights(Transform[] shells, Transform[] tanks, AquariumArt art, Dictionary<string, Bounds> bounds)
         {
             AquariumNightMaterials();
-            var set = new NightSet();
-            var kit = new MeshKit();
+            var sets = new NightSet[shells.Length];
+            var kits = new MeshKit[shells.Length];
+            for (int i = 0; i < shells.Length; i++)
+            {
+                sets[i] = new NightSet();
+                kits[i] = new MeshKit();
+            }
+
+            // Çizilen ışığın bölümü.
+            NightSet set = sets[0];
+            MeshKit kit = kits[0];
+            void Into(int room)
+            {
+                set = sets[room];
+                kit = kits[room];
+            }
             const float fl = AquariumArt.FL, f = AquariumArt.F;
             Material bulb = bulbs[0];
             var core = new Color(1f, 0.9f, 0.62f);
@@ -157,28 +171,36 @@ namespace Tidebound.EditorTools
 
             foreach (float sx in new[] { -1f, 1f })
             {
+                int wing = sx < 0f ? 1 : 3;
                 // Ön duvarın üstünde fenerler ve kapıya uzanan ampul dizisi.
+                Into(0);
                 foreach (float x in new[] { 6.5f, 14.4f, 22f, 29.5f }) Lantern(new Vector3(sx * x, f + 2.0f, -17.6f), f + 0.03f);
                 Lights(new Vector3(sx * 4f, fl + 4.4f, -17f), new Vector3(sx * 14.4f, f + 1.9f, -17.6f), 0.7f);
+                // Meydanın iki yanı.
+                foreach (float z in new[] { -13f, -4f, 7f })
+                    set.Ground.Pool(new Vector3(sx * 9.5f, fl + 0.02f, z), 4.6f, 4.6f, WarmPool * 0.7f);
                 // Kanat korkuluklarında ve duvar diplerinde fenerler.
+                Into(wing);
                 foreach (float x in new[] { 16f, 22f, 28.6f }) Lantern(new Vector3(sx * x, fl + 3.05f, -3.45f), fl + 1.72f, 2.6f);
                 Lantern(new Vector3(sx * 14.55f, fl + 3.08f, 7f), fl + 1.72f, 2.6f);
                 Lantern(new Vector3(sx * 14.55f, fl + 3.08f, 13f), fl + 1.72f, 2.6f);
                 Lights(new Vector3(sx * 29f, fl + 6.6f, -3.4f), new Vector3(sx * 29f, fl + 6.6f, 14.8f), 0.9f);
                 // Teras korkuluğu.
+                Into(4);
                 Lantern(new Vector3(sx * 24f, fl + 8.9f, 14.0f), fl + 7.52f, 2.6f);
-                // Meydanın iki yanı.
-                foreach (float z in new[] { -13f, -4f, 7f })
-                    set.Ground.Pool(new Vector3(sx * 9.5f, fl + 0.02f, z), 4.6f, 4.6f, WarmPool * 0.7f);
             }
 
             // Fıskiyeli havuz: turkuaz ışık.
+            Into(0);
             set.Halo.Halo(new Vector3(0f, fl + 2.6f, -0.5f), 4f, Aqua * 0.22f, 0.8f);
             NightSet.Flat(set.Water, -4.4f, 4.4f, -4.9f, 3.9f, fl + 0.69f, Aqua * 0.2f);
             set.Ground.Pool(new Vector3(0f, fl + 0.02f, -8.4f), 8f, 3f, Color.Lerp(Aqua, Color.white, 0.3f) * 0.7f);
 
-            Part("AkvaryumAmpulleri", shell, kit, default, false, "AqGGarland");
-            PlaceNight("AkvaryumSalonIsik", shell, set);
+            for (int i = 0; i < shells.Length; i++)
+            {
+                if (kits[i].VertexCount > 0) Part("AkvaryumAmpulleri" + i, shells[i], kits[i], default, false, "AqGGarland" + i);
+                PlaceNight("AkvaryumSalonIsik" + i, shells[i], sets[i]);
+            }
 
             // Dev tankın camı içten parlar.
             var ocean = new NightSet();
@@ -191,7 +213,7 @@ namespace Tidebound.EditorTools
                 { "151", 0 }, { "141", 1 }, { "211", 3 }, { "181", 4 }, { "155", 6 }, { "161", 7 }, { "171", 8 }, { "jelly", 10 },
                 { "191", 11 }, { "201", 12 }
             };
-            foreach (var (name, rect, level) in art.Footprints)
+            foreach (var (name, rect, level, _) in art.Footprints)
             {
                 if (!spots.TryGetValue(name, out int spot)) continue;
                 float tall = art.TankHeights[name];

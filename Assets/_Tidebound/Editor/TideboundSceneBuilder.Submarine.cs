@@ -324,6 +324,9 @@ namespace Tidebound.EditorTools
                 if (leader != null) Set(fish, "leader", leader);
                 Set(fish, "follow", follow);
                 Set(fish, "fleeRadius", flee);
+                // Dingin, iri ya da yavaş derin su canlıları yakına düşen atıştan ürkmez.
+                Set(fish, "calm", species == (int)SpeciesId.Sunfish || species == (int)SpeciesId.Oarfish || species == (int)SpeciesId.SpermWhale
+                    || species == (int)SpeciesId.Coelacanth || species == (int)SpeciesId.Nautilus || species == (int)SpeciesId.DumboOctopus);
                 Set(fish, "fleeBoost", boost);
                 Set(fish, "body", body);
                 Set(fish, "wiggle", wiggle);
@@ -333,7 +336,7 @@ namespace Tidebound.EditorTools
             }
 
 
-            // Her tür bir yer işaretinin yakınında yaşar; günlükteki ipucu (FishSpecies.Hints) bunlarla uyumlu olmalı.
+            // Her tür bir yer işaretinin yakınında yaşar (günlükte yer ipucu verilmez).
             var models = new DeepModels();
 
             // Model boyu (z) verilen metreye ölçeklenir; balığın alanı bölgenin yerel ekseninde merkez ve yarı boyuttur.
@@ -409,11 +412,17 @@ namespace Tidebound.EditorTools
 
             // ---- Dip.
             Sit(SpeciesId.GiantIsopod, 2, 2.4f, WhaleAt.x, WhaleAt.y, 12f, 0.35f, 4f, 3f, 0f, 1.2f, 4);
-            Sit(SpeciesId.TripodFish, 1, 2.6f, PlainAt.x, PlainAt.y, 11f, 0.2f, 5f, 6f, 0f, 1.0f, 2);
+            // Gerçek derinliklere göre: Tripod Fish en derinde (hendekte), Blobfish yamacın üstünde, Spider Crab sığ mercan bahçesinde yaşar.
+            Sit(SpeciesId.TripodFish, 1, 2.6f, TrenchX(176f), 176f, 4f, 0.2f, 5f, 6f, 0f, 1.0f, 2);
             Live(SpeciesId.DumboOctopus, 1, 2.1f, Over(WhaleAt, 12f), new Vector3(11f, 3.5f, 11f), 0.9f, 45f, 6f, 2.4f, 2f, 1.15f, 2);
-            Sit(SpeciesId.Blobfish, 1, 2.2f, TrenchX(176f), 176f, 4f, 0.25f, 4f, 4f, 2f, 1.1f, 2);
+            Sit(SpeciesId.Blobfish, 1, 2.2f, 0f, 88f, 4f, 0.25f, 4f, 4f, 2f, 1.1f, 2);
             Live(SpeciesId.Chimaera, 1, 3.4f, Over(CrystalAt, 12f), new Vector3(18f, 4f, 16f), 1.6f, 45f, 8f, 2.4f, 6f, 1.2f, 4);
-            Sit(SpeciesId.SpiderCrab, 2, 3.0f, VentsAt.x, VentsAt.y - 14f, 7f, 0.5f, 5f, 3f, 0f, 1.6f, 4);
+            Sit(SpeciesId.SpiderCrab, 2, 3.0f, GardenAt.x + 6f, GardenAt.y + 6f, 7f, 0.5f, 5f, 3f, 0f, 1.6f, 4);
+
+            // Ev sularının tek derin deniz canlısı: Dev Kalamar, batık kentin üstündeki karanlıkta. Günlükte varsa süstür.
+            Mesh giant = dive.TankSpecies((int)SpeciesId.GiantSquid, out Material[] giantMaterials);
+            SwimFish("GiantSquid0", giant, giantMaterials, 9f / Mathf.Max(0.1f, giant.bounds.size.z), (int)SpeciesId.GiantSquid, 1.6f, 28f,
+                Over(RuinsAt, 30f), new Vector3(24f, 5f, 20f), 10f, 2.0f, 4f, 2.6f, 8);
 
             // Süs: kendi ışığıyla parlayan küçük sürüler.
             Material lantern = HarborAssets.Unlit("DeepLantern", new Color(0.32f, 0.80f, 0.92f));

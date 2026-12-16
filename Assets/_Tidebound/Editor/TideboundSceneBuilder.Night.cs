@@ -261,17 +261,8 @@ namespace Tidebound.EditorTools
                 lights.Soft.Pool(new Vector3(buoy.position.x, 0.11f, buoy.position.z), 0.9f, 0.9f, new Color(0.35f, 0.05f, 0.04f));
             }
 
-            // Ufuktaki fener: lamba parıltısı ve dönen hüzme.
-            var lamp = new Vector3(HorizonLighthouse.x, 1.1f + 4.4f * LighthouseScale, HorizonLighthouse.y);
-            if (HorizonLighthouseLit)
-            {
-                lights.Halo.Halo(lamp, 3.4f, new Color(1f, 0.84f, 0.5f) * 0.8f, 1.2f);
-                lights.Halo.Halo(lamp, 1f, new Color(1f, 0.96f, 0.8f), 1.3f);
-            }
-
             Part("Ampuller", night, wire, default, false, "NightGarland");
             PlaceLights("LimanIsik", night, lights);
-            Transform beam = HorizonLighthouseLit ? LighthouseBeam(night, lamp) : null;
 
             BoatLights();
             GameObject fireflies = Fireflies(night, player);
@@ -290,47 +281,9 @@ namespace Tidebound.EditorTools
             Set(cycle, "playerLight", glow);
             Set(cycle, "nightOnly", fireflies);
             Set(cycle, "dayOnly", dayLife.ToArray());
-            if (beam != null) Set(cycle, "beam", beam);
+            // Fenerin hüzmeleri gece belirginleşir.
+            Set(lighthouseBeacon, "cycle", cycle);
             BuildNightSky(night);
-        }
-
-        private Transform LighthouseBeam(Transform parent, Vector3 lamp)
-        {
-            var points = new List<Vector3>();
-            var colors = new List<Color>();
-            var triangles = new List<int>();
-            const float length = 17f;
-            for (int side = -1; side <= 1; side += 2)
-            foreach (Vector3 across in new[] { Vector3.forward, Vector3.up })
-            {
-                int start = points.Count;
-                for (int row = 0; row < 2; row++)
-                for (int column = -1; column <= 1; column++)
-                {
-                    float width = row == 0 ? 0.35f : across == Vector3.up ? 1.3f : 2.4f;
-                    points.Add(new Vector3(side * (0.4f + row * length), 0f, 0f) + across * (column * width));
-                    colors.Add(new Color(1f, 0.9f, 0.62f, column == 0 && row == 0 ? 0.55f : 0f));
-                }
-
-                for (int c = 0; c < 2; c++)
-                {
-                    int a = start + c;
-                    triangles.AddRange(new[] { a, a + 3, a + 4, a, a + 4, a + 1 });
-                }
-            }
-
-            Mesh mesh = HarborAssets.Fill("LighthouseBeam", m =>
-            {
-                m.SetVertices(points);
-                m.SetUVs(0, new Vector2[points.Count]);
-                m.SetUVs(1, new Vector2[points.Count]);
-                m.SetColors(colors);
-                m.SetTriangles(triangles, 0);
-                m.RecalculateBounds();
-            });
-            GameObject beam = Instance("FenerHuzmesi", parent, mesh, new[] { glowSoft }, lamp, false);
-            beam.transform.localRotation = Quaternion.Euler(0f, 35f, 0f);
-            return beam.transform;
         }
 
         /// <summary>Her teknenin lambası ve suya vuran ışığı; tekneyle birlikte hareket eder.</summary>

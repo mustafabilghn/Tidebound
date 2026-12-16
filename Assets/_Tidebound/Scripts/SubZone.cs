@@ -41,6 +41,7 @@ namespace Tidebound
         [SerializeField] private Harbor harbor;
         [SerializeField] private HarborJournal journal;
         [SerializeField] private Aquarium aquarium;
+        [SerializeField] private FishOrders orders;
         [SerializeField] private HarborPlayer player;
         [SerializeField] private HarborCamera cameraRig;
         [SerializeField] private Camera view;
@@ -149,6 +150,10 @@ namespace Tidebound
         {
             get
             {
+                string wanted = orders.Wanted(true);
+                if (wanted.Length > 0) return $"Mission: catch {wanted}";
+                if (orders.Ready) return "Mission complete! Surface and claim it at the Dive Missions board";
+
                 bool lurking = false;
                 foreach (DiveFish fish in DiveFish.All)
                 {
@@ -261,6 +266,7 @@ namespace Tidebound
             player.Striding = false;
             sounds.PlayDive(entry.position);
             effects.Splash(entry.position, 16);
+            diveSound.Deep = true;
             diveSound.Active = true;
             phase = Phase.GoingDown;
         }
@@ -293,6 +299,7 @@ namespace Tidebound
             var worldCenters = new Vector3[rockCenters.Length];
             for (int i = 0; i < worldCenters.Length; i++) worldCenters[i] = zone.TransformPoint(rockCenters[i]);
             DiveRocks.Set(worldCenters, rockRadii);
+            DiveFish.SetBasin(Vector3.zero, 0f);
 
             Transform model = player.Model;
             modelParent = model.parent;
@@ -446,10 +453,13 @@ namespace Tidebound
             HoldToSurface(deltaTime);
         }
 
-        // Derinlik ve bakılan yön: ipuçlarındaki yerleri aramak için. Yalnız değişince yazılır.
+        // Dünya küçük tutulur ama gösterilen derinlik gerçek denizlere yakındır: sahne metresi DepthScale kat gösterilir (10 m'ye yuvarlanır).
+        private const float DepthScale = 8f;
+
+        // Derinlik ve bakılan yön. Yalnız değişince yazılır.
         private void Readout()
         {
-            int depth = Mathf.RoundToInt(SurfaceY - craft.position.y);
+            int depth = Mathf.RoundToInt((SurfaceY - craft.position.y) * DepthScale / 10f) * 10;
             int heading = Mathf.RoundToInt(look.Yaw / 45f) % 8;
             if (depth == shownDepth && heading == shownHeading) return;
             shownDepth = depth;
@@ -534,7 +544,7 @@ namespace Tidebound
         // ---------------------------------------------------------------- Zıpkın
 
         // Karanlıkta görünmeyen balığa nişan alınamaz.
-        private bool WantsSpearing(DiveFish fish) => lit && fish.Species >= 0 && !journal.IsDiscovered(fish.Species);
+        private bool WantsSpearing(DiveFish fish) => lit && fish.Species >= 0 && (!journal.IsDiscovered(fish.Species) || orders.Wants(fish.Species));
 
         private void OnFired(Vector3 at)
         {
@@ -548,6 +558,7 @@ namespace Tidebound
             diveSound.Miss();
             bubbles.transform.position = at;
             bubbles.Emit(Random.Range(3, 6));
+            DiveFish.Alarm(at);
         }
 
         private void OnHit(DiveFish fish)
@@ -558,6 +569,7 @@ namespace Tidebound
             diveSound.Strike();
             bubbles.transform.position = at;
             bubbles.Emit(10);
+            DiveFish.Alarm(at, fish);
 
             if (!fish.Damage(1))
             {
@@ -569,11 +581,22 @@ namespace Tidebound
 
             barFish = null;
             fish.Catch(45f);
+            bool known = journal.IsDiscovered(found);
             harbor.FoundSpecial((SpeciesId)found, at);
             diveSound.Discovered();
             effects.Sparkle(at, 30);
             bubbles.Emit(14);
-            hud.Toast($"Discovered: {FishSpecies.NameOf(found)}! Open the journal (J) to claim your reward", 5f);
+            if (known)
+            {
+                // Bulunmuş tür yalnız sipariş için vurulur.
+                hud.Toast(orders.Record(found) ?? $"Caught: {FishSpecies.NameOf(found)}!", 4f);
+                return;
+            }
+
+            string tank = aquarium.OpenTankFor(found);
+            hud.Toast(tank != null
+                ? $"Caught: {FishSpecies.NameOf(found)}! It moves into the {tank}. Claim your reward in the journal (J)"
+                : $"Discovered: {FishSpecies.NameOf(found)}! Open the journal (J) to claim your reward", 5f);
         }
 
         private void ShowHealth()

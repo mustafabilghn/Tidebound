@@ -23,6 +23,34 @@ namespace Tidebound
         public static bool Lit = true;
         // Far üstüne tutulan saklı balık bu kadar saniye donakalır, sonra kaçar: atış penceresi.
         private const float Startle = 1.6f;
+        // Zıpkın yemiş balık dalıcı bu kadar yakında ya da uzakta olsun, ondan kaçar (zıpkın menzili 28 m).
+        private const float HurtFlee = 26f;
+
+        // Yüzülen havzanın yatay sınırı: dışında deniz tabanı duvar gibi yükselir, balık oraya giremez. Yarıçap 0 ise sınır yok.
+        private static Vector3 basinCenter;
+        private static float basinRadius;
+
+        /// <summary>
+        /// Zıpkın bir yere saplandı ya da bir balığı vurdu: yakındaki ürkek balıklar kısa süre oradan kaçar. Ne kadar yakındakilerin
+        /// ürkeceği balığın kendi ürkekliğine bağlıdır (sakin türler hiç ürkmez).
+        /// </summary>
+        public static void Alarm(Vector3 at, DiveFish except = null)
+        {
+            foreach (DiveFish fish in All)
+            {
+                if (fish == except || fish.calm || fish.lurker || fish.fleeRadius <= 0f || fish.Hidden) continue;
+                if ((fish.transform.position - at).magnitude > fish.fleeRadius * 1.8f + 3f) continue;
+                fish.alarm = 2.5f;
+                fish.alarmFrom = at;
+            }
+        }
+
+        /// <summary>Balıkların yüzebileceği dairesel alan (dalış bölgesi açılınca verilir, kapanınca yarıçap 0).</summary>
+        public static void SetBasin(Vector3 center, float radius)
+        {
+            basinCenter = center;
+            basinRadius = radius;
+        }
 
         [Tooltip("SpeciesId; küçük süs balıklarında -1.")]
         [SerializeField] private int species = -1;
@@ -54,6 +82,8 @@ namespace Tidebound
         [SerializeField] private bool lurker;
         [Tooltip("Saklı balığın karanlıkta parlayan feneri.")]
         [SerializeField] private Transform lure;
+        [Tooltip("Sakin ya da cesur tür: yakındaki bir atış ya da vuruş onu ürkütmez (manta, kaplumbağa, denizanası, aslan balığı...).")]
+        [SerializeField] private bool calm;
         [Tooltip("Dipte oturan canlı: zemine yaslanır, uzun uzun durup ara sıra ağır ağır yer değiştirir.")]
         [SerializeField] private bool grounded;
         [Tooltip("Dipte oturanın gövde merkezinin zeminden yüksekliği (m).")]
@@ -69,6 +99,8 @@ namespace Tidebound
         private float hurt;
         private float litFor;
         private float pause;
+        private float alarm;
+        private Vector3 alarmFrom;
 
         public int Species => species;
         public float HitRadius => hitRadius;
@@ -149,10 +181,13 @@ namespace Tidebound
             float turn = turnRate;
             float distance = Diver != null ? (position - Diver.position).magnitude : float.MaxValue;
             float noise = Mathf.Clamp01((DiverSpeed - 0.8f) / 2.4f);
-            if (distance < fleeRadius * Mathf.Lerp(0.5f, 1f, noise) * (hurt > 0f ? 1.8f : 1f))
+            alarm = Mathf.Max(0f, alarm - deltaTime);
+            float scareAt = fleeRadius * Mathf.Lerp(0.5f, 1f, noise) * (hurt > 0f ? 1.8f : 1f);
+            if (hurt > 0f && fleeRadius > 0f) scareAt = Mathf.Max(scareAt, HurtFlee);
+            if (alarm > 0f || distance < scareAt)
             {
-                // Ürktü: dalıcıdan uzağa kaçışır.
-                aim = position - Diver.position;
+                // Ürktü: dalıcıdan (ya da atışın düştüğü yerden) uzağa kaçışır.
+                aim = alarm > 0f ? position - alarmFrom : position - Diver.position;
                 pace = cruise * fleeBoost;
                 turn *= 4f;
             }
@@ -179,14 +214,35 @@ namespace Tidebound
                 Vector3 moved = position + transform.forward * pace * deltaTime;
                 moved.x = Mathf.Clamp(moved.x, areaCenter.x - areaHalf.x, areaCenter.x + areaHalf.x);
                 moved.z = Mathf.Clamp(moved.z, areaCenter.z - areaHalf.z, areaCenter.z + areaHalf.z);
+                if (basinRadius > 0f)
+                {
+                    Vector3 flat = new Vector3(moved.x - basinCenter.x, 0f, moved.z - basinCenter.z);
+                    if (flat.magnitude > basinRadius)
+                    {
+                        moved.x = basinCenter.x + flat.normalized.x * basinRadius;
+                        moved.z = basinCenter.z + flat.normalized.z * basinRadius;
+                    }
+                }
+
                 transform.position = Settle(moved);
             }
 
             body.localRotation = Quaternion.Euler(0f, pace > 0f ? Mathf.Sin(Time.time * 7f + phase) * wiggle : 0f, 0f);
         }
 
-        private Vector3 RandomPoint() => areaCenter + new Vector3(Random.Range(-areaHalf.x, areaHalf.x),
-            Random.Range(-areaHalf.y, areaHalf.y), Random.Range(-areaHalf.z, areaHalf.z));
+        private Vector3 RandomPoint()
+        {
+            Vector3 point = Vector3.zero;
+            // Havzanın dışına düşen noktalar atılır (dar bir alanda birkaç denemeden sonra son nokta alınır).
+            for (int i = 0; i < 8; i++)
+            {
+                point = areaCenter + new Vector3(Random.Range(-areaHalf.x, areaHalf.x),
+                    Random.Range(-areaHalf.y, areaHalf.y), Random.Range(-areaHalf.z, areaHalf.z));
+                if (basinRadius <= 0f || new Vector2(point.x - basinCenter.x, point.z - basinCenter.z).sqrMagnitude <= basinRadius * basinRadius) break;
+            }
+
+            return point;
+        }
 
         private void PickTarget()
         {
@@ -226,6 +282,7 @@ namespace Tidebound
             if (body.gameObject.activeSelf != seen) body.gameObject.SetActive(seen);
             if (lure != null && lure.gameObject.activeSelf != show) lure.gameObject.SetActive(show);
             hurt = Mathf.Max(0f, hurt - deltaTime);
+            if (!grounded) alarm = Mathf.Max(0f, alarm - deltaTime);
             if (grounded)
             {
                 Crawl(deltaTime);
@@ -269,11 +326,20 @@ namespace Tidebound
                     if (!caught || litFor < Startle && hurt <= 0f) scare = 0f;
                 }
 
+                // Zıpkın yemiş balık, dalıcı nerede olursa olsun (menzil içinde) hemen kaçar.
+                if (hurt > 0f) scare = Mathf.Max(scare, HurtFlee);
                 if (distance < scare)
                 {
                     frightened = true;
                     aim = offset.normalized * 6f + aim.normalized * 2f;
                     pace *= fleeBoost * (hurt > 0f ? 1.4f : 1f);
+                }
+                else if (alarm > 0f)
+                {
+                    // Yakında bir atış düştü: oradan fırlayıp kaçar.
+                    frightened = true;
+                    aim = (position - alarmFrom).normalized * 6f + aim.normalized * 2f;
+                    pace *= fleeBoost;
                 }
             }
 
@@ -295,10 +361,43 @@ namespace Tidebound
             if (DiveRocks.Push(ref moved, bodyReach * 0.6f, out _) && leader == null) retarget = Mathf.Min(retarget, 0.6f);
             transform.position = moved;
             Keep();
+            Contain();
 
             float beat = Time.time * (3.2f + pace * 1.1f) + phase;
             body.localRotation = Quaternion.Euler(0f, Mathf.Sin(beat) * wiggle, Mathf.Sin(beat * 0.5f) * 3f);
             if (lure != null) lure.localRotation = body.localRotation;
+        }
+
+        // Havzanın kıyı duvarına ve deniz tabanının içine giremez: dışa çıkan balık içeri döner, tabana gömülen yukarı çıkar.
+        private void Contain()
+        {
+            Vector3 at = transform.position;
+            bool moved = false;
+            if (basinRadius > 0f)
+            {
+                Vector3 flat = new Vector3(at.x - basinCenter.x, 0f, at.z - basinCenter.z);
+                float distance = flat.magnitude;
+                if (distance > basinRadius)
+                {
+                    Vector3 edge = basinCenter + flat / distance * basinRadius;
+                    at.x = edge.x;
+                    at.z = edge.z;
+                    moved = true;
+                    if (leader == null) PickTarget();
+                }
+            }
+
+            if (!Hidden && Physics.Raycast(new Vector3(at.x, at.y + 30f, at.z), Vector3.down, out RaycastHit floor, 90f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                float least = floor.point.y + Mathf.Max(0.5f, hitRadius * 0.5f);
+                if (at.y < least)
+                {
+                    at.y = least;
+                    moved = true;
+                }
+            }
+
+            if (moved) transform.position = at;
         }
 
         // Kutunun dışına çıkarsa içeri döner.

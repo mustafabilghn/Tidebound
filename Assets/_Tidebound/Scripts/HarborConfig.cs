@@ -310,11 +310,11 @@ namespace Tidebound
         [Min(0.5f)] public float craneHaulSeconds = 3f;
 
         [Header("Akvaryum (ufuk adası): salon, tanklar ve her tür ayrı satın alınır; ziyaretçi biletleri gelir")]
-        [Tooltip("Akvaryum salonu: havuz, ilk tank, bilet masası. İlk tanktaki Sardalya bedavadır.")]
-        [Min(0)] public int aquariumHallPrice = 80000;
-        [Tooltip("Tank yapıları, 0-4 sırasıyla (0. tank salonla gelir, fiyatı yok): Coral Reef, Sea Bass, Rock Pool, Rocky Shore, Deep Sea Abyss.")]
-        public int[] aquariumTankPrices = { 0, 60000, 100000, 150000, 220000 };
-        [Tooltip("Türün tankta/havuzda sergilenme fiyatı, SpeciesId sırasıyla (Sardalya salonla gelir). Tür günlükte bulunmuş olmalı.")]
+        [Tooltip("Akvaryum salonu: havuz ve bilet masası. Tanklar tek tek satın alınır.")]
+        [Min(0)] public int aquariumHallPrice = 500000;
+        [Tooltip("Tank fiyatları, nokta numarasıyla: 0 Coral Reef, 1 Sea Bass, 2 Rock Pool, 3 Night Waters, 4 Deep Sea Abyss, 5 Grand Oceanarium (en pahalısı, bedava olamaz), 6 Open Sea, 7 Lagoon, 8 Ray, 9 Coastal, 10 Jellyfish, 11 Midnight, 12 Trench. Listede olmayan ya da 0 olan tank sırası gelince bedava açılır.")]
+        public int[] aquariumTankPrices = { 40000, 120000, 180000, 240000, 1800000, 4000000, 60000, 90000, 150000, 210000, 270000, 600000, 1000000 };
+        [Tooltip("Türün sergi değeri, SpeciesId sırasıyla: balık satılmaz, günlükteki tür tanka bedava girer; bilet geliri bu değerden hesaplanır.")]
         public int[] aquariumFishPrices =
         {
             0, 25000, 35000, 45000,
@@ -339,15 +339,41 @@ namespace Tidebound
         [Min(0f)] public float aquariumTankVisitors = 1f;
         [Tooltip("Bilet masasında en fazla bu kadar dakikalık gelir birikir; sonra oyuncu uğrayıp toplamalı.")]
         [Min(1f)] public float aquariumPileMinutes = 10f;
-        [Tooltip("Adada gomulu hazineden cikan altin: salonu kurmaya ve ilk turleri sergilemeye yeter.")]
-        [Min(0)] public int aquariumTreasureGold = 90000;
-        [Tooltip("Dalış istasyonu (Open Sea): satın alınınca adanın iskelesinden dalınır. Geçici fiyat.")]
-        [Min(0)] public int diveStationPrice = 150000;
-        [Tooltip("Denizaltı: önce iskelesi, sonra üç aşamada gövdesi alınır. Geçici fiyatlar.")]
-        [Min(0)] public int submarineDockPrice = 300000;
-        [Min(0)] public int submarineHullPrice = 220000;
-        [Min(0)] public int submarineDomePrice = 300000;
-        [Min(0)] public int submarineEnginePrice = 400000;
+        [Tooltip("Adada gomulu hazineden cikan altin: tam olarak salonu kurmaya yeter.")]
+        [Min(0)] public int aquariumTreasureGold = 500000;
+        [Tooltip("Dive Missions ödülü, tablosunda ödülü 0 olan türler için yedek: istenen balık başına sabit altın.")]
+        [Min(0)] public int missionFishReward = 4000;
+        [Min(0)] public int missionDeepFishReward = 25000;
+        [Tooltip("Dive Missions ödülü, SpeciesId sırasıyla: istenen o türden her balık için altın (zor tür daha çok öder). 0 ise yukarıdaki yedek değer. Ev suları türleri siparişe girmez.")]
+        public int[] missionSpeciesReward =
+        {
+            0, 0, 0, 0,
+            0, 0, 0, 0,
+            0, 0, 0, 0,
+            0, 0, 0, 0,
+            // Açık deniz (dalış): kolaydan zora.
+            4000, 4000, 3000, 3000, 5000, 3000, 3000, 2000, 5000, 6000,
+            // Derin deniz ödülleri dalış ödüllerinin beş katıdır: denizaltı bölgesi görevleri bu yüzden gerçek bir gelir kaynağıdır.
+            // Alacakaranlık: Shark, Sunfish, Oarfish, Hammerhead, Coelacanth, Sperm Whale.
+            40000, 30000, 30000, 40000, 30000, 50000,
+            // Gece yarısı: Anglerfish, Viperfish, Nautilus, Gulper Eel, Vampire Squid, Barreleye, Frilled Shark, Goblin Shark.
+            30000, 25000, 30000, 25000, 25000, 25000, 40000, 40000,
+            // Dip: Giant Isopod, Tripod Fish, Dumbo Octopus, Blobfish, Chimaera, Spider Crab.
+            25000, 25000, 25000, 25000, 30000, 25000
+        };
+
+        /// <summary>Dive Missions'ta istenen bir balığın ödülü.</summary>
+        public int MissionRewardOf(int species, bool deep)
+        {
+            int own = species >= 0 && species < missionSpeciesReward.Length ? missionSpeciesReward[species] : 0;
+            return own > 0 ? own : deep ? missionDeepFishReward : missionFishReward;
+        }
+        [Tooltip("Denizaltı tek seferde satın alınır; iskele, gövde, kubbe ve motor ardından sırayla kurulur.")]
+        [Min(0)] public int submarinePrice = 500000;
+        [Tooltip("Deniz feneri: kademe kademe fiyatlar (lamba, mercek, büyük fener). Night Waters açılınca satışa çıkar.")]
+        public int[] lighthousePrices = { 400000, 250000, 600000 };
+        [Tooltip("O kademede ziyaretçi ve gelirin toplam artış oranı (0,2 = %20 fazla).")]
+        public float[] lighthouseBonus = { 0.2f, 0.4f, 0.7f };
 
         [Header("Ufuk")]
         [Tooltip("Levrek Koyu açıldıktan en az bu kadar sonra (ve ilk levrek parası toplanınca) uzaktaki ada gösterilir.")]

@@ -306,7 +306,52 @@ namespace Tidebound.EditorTools
             }
 
             materials = art.Kit.Materials;
-            return HarborAssets.Save("DiveAmbient_" + (SpeciesId)slot, art.Kit.ToMesh("DiveAmbient_" + (SpeciesId)slot));
+            return HarborAssets.Save("DiveAmbient_" + (SpeciesId)slot, TwoSided(art.Kit.ToMesh("DiveAmbient_" + (SpeciesId)slot)));
+        }
+
+        // Tank modellerinde kuyruk ve yüzgeç tek yüzlüdür; suda her yandan bakıldığı için arka yüz de eklenir.
+        private static Mesh TwoSided(Mesh mesh)
+        {
+            if (mesh.normals.Length != mesh.vertexCount) mesh.RecalculateNormals();
+            Vector3[] vertices = mesh.vertices;
+            Vector3[] normals = mesh.normals;
+            Vector2[] uv = mesh.uv;
+            int n = vertices.Length;
+            var allVertices = new Vector3[n * 2];
+            var allNormals = new Vector3[n * 2];
+            var allUv = new Vector2[n * 2];
+            for (int i = 0; i < n; i++)
+            {
+                allVertices[i] = allVertices[n + i] = vertices[i];
+                allNormals[i] = normals[i];
+                allNormals[n + i] = -normals[i];
+                if (uv.Length == n) allUv[i] = allUv[n + i] = uv[i];
+            }
+
+            var submeshes = new int[mesh.subMeshCount][];
+            for (int s = 0; s < submeshes.Length; s++)
+            {
+                int[] front = mesh.GetTriangles(s);
+                var both = new int[front.Length * 2];
+                front.CopyTo(both, 0);
+                for (int i = 0; i < front.Length; i += 3)
+                {
+                    both[front.Length + i] = n + front[i];
+                    both[front.Length + i + 1] = n + front[i + 2];
+                    both[front.Length + i + 2] = n + front[i + 1];
+                }
+
+                submeshes[s] = both;
+            }
+
+            mesh.Clear();
+            mesh.vertices = allVertices;
+            mesh.normals = allNormals;
+            if (uv.Length == n) mesh.uv = allUv;
+            mesh.subMeshCount = submeshes.Length;
+            for (int s = 0; s < submeshes.Length; s++) mesh.SetTriangles(submeshes[s], s);
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         // ---------------------------------------------------------------- Işık
