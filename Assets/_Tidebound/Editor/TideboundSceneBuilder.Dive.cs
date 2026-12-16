@@ -293,6 +293,10 @@ namespace Tidebound.EditorTools
                 Set(fish, "hitRadius", hit);
                 Set(fish, "health", health);
                 Set(fish, "nightOnly", nightOnly);
+                // Sakin türler: yakına düşen atış onları ürkütmez (gerçekte de dingin süzülen ya da iğneli canlılar).
+                Set(fish, "calm", species == (int)SpeciesId.Ray || species == (int)SpeciesId.SeaTurtle || species == (int)SpeciesId.MoonJelly
+                    || species == (int)SpeciesId.GlowJelly || species == (int)SpeciesId.Seahorse || species == (int)SpeciesId.Lionfish
+                    || species == (int)SpeciesId.Pufferfish || species == (int)SpeciesId.Starfish);
                 return fish;
             }
 
@@ -321,11 +325,11 @@ namespace Tidebound.EditorTools
                 SwimFish("Kaplumbaga" + i, turtleMesh, turtleMaterials, 1.5f, (int)SpeciesId.SeaTurtle, 1.3f, 40f, open, openHalf, null, Vector3.zero, 7f, 1.6f, 4f,
                     1.2f, 4);
 
-            // Manta vatozu: yalnızca geceleri yüzeye çıkar, geniş kanatlı ve hızlıdır.
+            // Manta vatozu: gündüz de gece de görünür; geniş kanatlı, sakin ve hızlıdır.
             AquariumArt.BigMesh manta = AquariumArt.LoadBig("Manta ray", 3.8f, "DiveRay");
             Mesh mantaMesh = HarborAssets.Save("DiveRay", manta.mesh);
             SwimFish("Manta0", mantaMesh, manta.materials, 1f, (int)SpeciesId.Ray, 2.6f, 45f, open, openHalf, null, Vector3.zero, 10f, 1.9f, 5f,
-                1.9f, 5, true);
+                1.9f, 5);
 
             // Açık denizin kalan altı türü. Hepsi tek tek aranır; zorluk hız, can ve ürkekliğe göre değişir.
             // Barakuda: ince ve hızlı, bir ikili halinde.
@@ -392,15 +396,50 @@ namespace Tidebound.EditorTools
                         0.5f);
             }
 
-            // Akvaryumdaki bilinen türler de dışarıda yüzer (bulunmamışları aranır, bunlar süs).
-            int[] ambient = { (int)SpeciesId.Sardine, (int)SpeciesId.SilverSardine, (int)SpeciesId.SeaBass, (int)SpeciesId.Mackerel, (int)SpeciesId.SeaBream };
-            foreach (int slot in ambient)
+            // Ev sularının türleri de burada yaşar: günlükte yoksa zıpkınlanır, varsa süs olarak yüzer (bkz. WantsSpearing).
+            // Dev Kalamar burada değil, derin denizdedir.
+            void Home(SpeciesId id, int count, float scale, Vector3 center, Vector3 half, float speed, float flee, float boost, float wiggle, int health)
             {
-                Mesh mesh = dive.TankSpecies(slot, out Material[] materials);
-                if (mesh == null) continue;
-                for (int i = 0; i < 2; i++)
-                    SwimFish($"Suslu{slot}_{i}", mesh, materials, 1.7f, -1, 1.5f, 70f, open, openHalf, null, Vector3.zero, 0f, 1f, 7f, 0.5f);
+                Mesh mesh = dive.TankSpecies((int)id, out Material[] materials);
+                if (mesh == null) return;
+                float hit = Mathf.Clamp(Mathf.Max(mesh.bounds.extents.x, mesh.bounds.extents.z) * scale * 0.8f, 0.6f, 1.6f);
+                for (int i = 0; i < count; i++)
+                    SwimFish($"Yerli{id}_{i}", mesh, materials, scale, (int)id, speed, 90f, center, half, null, Vector3.zero, flee, boost, wiggle, hit, health);
             }
+
+            // Dipte yürüyenler: verilen tepeciğin yamacında zemine oturur.
+            void Bottom(SpeciesId id, int count, float scale, Vector2 at, float spread, float speed, float flee, float boost, int health)
+            {
+                Mesh mesh = dive.TankSpecies((int)id, out Material[] materials);
+                if (mesh == null) return;
+                float rest = Mathf.Max(0.05f, -mesh.bounds.min.y * scale);
+                float hit = Mathf.Clamp(Mathf.Max(mesh.bounds.extents.x, mesh.bounds.extents.z) * scale * 0.8f, 0.6f, 1.3f);
+                for (int i = 0; i < count; i++)
+                {
+                    DiveFish fish = SwimFish($"Yerli{id}_{i}", mesh, materials, scale, (int)id, speed, 40f,
+                        new Vector3(at.x, DiveArt.Floor(at.x, at.y) + rest, at.y), new Vector3(spread, 0.2f, spread), null, Vector3.zero, flee, boost, 0f, hit, health);
+                    Set(fish, "grounded", true);
+                    Set(fish, "rest", rest);
+                }
+            }
+
+            Vector2 Mound(int i) => new Vector2(DiveArt.Mounds[i].x, DiveArt.Mounds[i].y);
+            var reefHalf = new Vector3(14f, 2.2f, 14f);
+            Home(SpeciesId.Sardine, 2, 1.7f, open, openHalf, 1.6f, 6f, 1.8f, 7f, 1);
+            Home(SpeciesId.SilverSardine, 2, 1.7f, open, openHalf, 2.2f, 8f, 2.0f, 7f, 1);
+            Home(SpeciesId.Mackerel, 2, 1.7f, open + new Vector3(0f, 1f, 0f), openHalf, 2.6f, 9f, 2.0f, 8f, 2);
+            Home(SpeciesId.SeaBass, 2, 1.9f, new Vector3(Mound(0).x, -9.5f, Mound(0).y), reefHalf, 1.8f, 9f, 2.0f, 7f, 2);
+            Home(SpeciesId.SeaBream, 2, 1.9f, new Vector3(Mound(1).x, -8.5f, Mound(1).y), reefHalf, 1.5f, 8f, 1.9f, 7f, 2);
+            Home(SpeciesId.GoldenBass, 1, 2.2f, open, openHalf, 3.0f, 12f, 2.4f, 8f, 4);
+            Home(SpeciesId.Pufferfish, 2, 2.0f, new Vector3(Mound(2).x, -9.5f, Mound(2).y), reefHalf, 0.8f, 4f, 1.6f, 5f, 2);
+            Home(SpeciesId.Seahorse, 2, 2.4f, new Vector3(DiveArt.KelpField.x, -12f, DiveArt.KelpField.y), new Vector3(7f, 1.2f, 7f), 0.3f, 2f, 1.4f, 2f, 1);
+            Home(SpeciesId.Squid, 2, 1.8f, new Vector3(Mound(3).x, -8f, Mound(3).y), reefHalf, 1.4f, 8f, 2.6f, 4f, 3);
+            Home(SpeciesId.GlowJelly, 2, 1.7f, open + new Vector3(0f, 0.8f, 0f), openHalf, 0.4f, 1.5f, 1.2f, 2f, 2);
+            Bottom(SpeciesId.Crab, 2, 2.2f, Mound(0) + new Vector2(3f, -3f), 6f, 0.5f, 3f, 3f, 2);
+            Bottom(SpeciesId.BlueCrab, 2, 2.2f, Mound(1) + new Vector2(-3f, -3f), 6f, 0.5f, 3.5f, 3f, 2);
+            Bottom(SpeciesId.Lobster, 2, 1.3f, Mound(2) + new Vector2(3f, -2f), 5f, 0.4f, 3f, 3f, 3);
+            Bottom(SpeciesId.Starfish, 2, 1.0f, Mound(4) + new Vector2(0f, -3f), 5f, 0.1f, 0f, 1f, 1);
+            Bottom(SpeciesId.Octopus, 1, 2.2f, Mound(3) + new Vector2(-3f, 3f), 5f, 0.3f, 4f, 3f, 3);
 
             // ---- Zıpkın: atılınca uçan mızrak.
             Transform spearRoot = Empty("Zipkin", zone).transform;
@@ -499,6 +538,7 @@ namespace Tidebound.EditorTools
             Set(component, "rockRadii", dive.RockRadii.ToArray());
             Set(component, "controls", controlsObject);
             Set(component, "crosshair", (RectTransform)controlsObject.transform.Find("Nisan"));
+            Set(component, "surfaceFill", (RectTransform)controlsObject.transform.Find("Panel/YuzeyDolum"));
             Set(component, "fade", fade);
 
             Set(aquarium, "diveTarget", Marker(targets, "Hedef_Dalis", DivePierRing + Vector3.up * 3.4f));
@@ -573,7 +613,7 @@ namespace Tidebound.EditorTools
             controlsScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             controlsScaler.referenceResolution = new Vector2(1920f, 1080f);
             controlsScaler.matchWidthOrHeight = 0.5f;
-            Image controlsPanel = ui.Image("Panel", controlsObject.transform, new Vector2(1f, 1f), new Vector2(-28f, -28f), new Vector2(318f, submarine ? 416f : 292f), ui.Panel,
+            Image controlsPanel = ui.Image("Panel", controlsObject.transform, new Vector2(1f, 1f), new Vector2(-28f, -28f), new Vector2(318f, submarine ? 416f : 362f), ui.Panel,
                 HarborUi.Ink);
             Color capColor = new Color(0.96f, 0.97f, 1f);
             Color capInk = new Color(0.08f, 0.15f, 0.25f);
@@ -614,14 +654,16 @@ namespace Tidebound.EditorTools
             {
                 KeyCap("F", 16f, top + rowGap * 5f, 44f, 30f);
                 Label("Headlight", 74f, top + rowGap * 5f);
-                KeyCap("E", 16f, top + rowGap * 6f, 44f, 30f);
-                Label("Hold to surface", 74f, top + rowGap * 6f);
-                // Basılı tuttukça dolan şerit (genişliğini SubZone ayarlar).
-                ui.Image("YuzeyZemin", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(16f, -(top + rowGap * 6f + 54f)), new Vector2(286f, 8f),
-                    ui.Panel, new Color(1f, 1f, 1f, 0.18f));
-                ui.Image("YuzeyDolum", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(16f, -(top + rowGap * 6f + 54f)), new Vector2(0f, 8f),
-                    ui.Panel, HarborHud.GoldColor);
             }
+
+            // Hem dalışta hem denizaltında: E basılı tutulunca yüzeye çıkılır; şerit tuttukça dolar (genişliğini DiveZone/SubZone ayarlar).
+            float surfaceRow = top + rowGap * (submarine ? 6f : 5f);
+            KeyCap("E", 16f, surfaceRow, 44f, 30f);
+            Label("Hold to surface", 74f, surfaceRow);
+            ui.Image("YuzeyZemin", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(16f, -(surfaceRow + 54f)), new Vector2(286f, 8f),
+                ui.Panel, new Color(1f, 1f, 1f, 0.18f));
+            ui.Image("YuzeyDolum", controlsPanel.transform, new Vector2(0f, 1f), new Vector2(16f, -(surfaceRow + 54f)), new Vector2(0f, 8f),
+                ui.Panel, HarborHud.GoldColor);
 
             if (submarine)
             {

@@ -28,6 +28,9 @@ namespace Tidebound
         /// <summary>Açıkken dalış sesleri duyulur; HarborAudio.Surface ters yönde yürür.</summary>
         public bool Active { get; set; }
 
+        /// <summary>Balina şarkısı yalnızca denizaltıyla inilen derinlikte duyulur; yüzeye yakın dalışta çalmaz.</summary>
+        public bool Deep { get; set; }
+
         private void Awake()
         {
             bubbles = new[] { DiveSynth.Bubble(0), DiveSynth.Bubble(1), DiveSynth.Bubble(2) };
@@ -67,6 +70,7 @@ namespace Tidebound
                 Play(Random.value < 0.35f ? breath : bubbles[Random.Range(0, bubbles.Length)], 0.28f, Random.Range(0.9f, 1.15f));
             }
 
+            if (!Deep) return;
             whaleIn -= deltaTime;
             if (whaleIn <= 0f)
             {

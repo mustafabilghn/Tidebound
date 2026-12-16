@@ -25,8 +25,7 @@ namespace Tidebound.EditorTools
         private static readonly Color Sky = new Color(0.60f, 0.83f, 0.90f);
         private static readonly Vector2 HomeIsland = new Vector2(-8.2f, 2.2f);
         // Ufuk adasının feneri yanar mı: lamba camı, gece parıltısı ve dönen hüzme. Şimdilik hayır.
-        private static readonly bool HorizonLighthouseLit = false;
-        private const float LighthouseScale = 1.8f;
+        private const float LighthouseScale = 2.8f;
         // Ufuk adasının iskelesinin yeri (adanın merkezi artık HorizonCenter).
         private static readonly Vector2 HorizonIsland = new Vector2(14.5f, 37f + HorizonShift);
 
@@ -197,6 +196,7 @@ namespace Tidebound.EditorTools
             BuildNight(systems, player.transform);
             DiveZone dive = BuildDive(player, aquarium);
             SubZone deep = BuildSubmarine(player, aquarium);
+            BuildOrders(aquarium, player, dive, deep);
             // Döngü gece ışıklarıyla birlikte kurulur.
             Set(squidBay.Waters, "cycle", cycle);
             BuildSoundscape(sounds.gameObject, player.transform);
@@ -781,8 +781,8 @@ namespace Tidebound.EditorTools
             kit.Frustum(p.Red, foot + Vector3.up * 0.9f * k, 0.9f * k, 0.84f * k, 0.75f * k, 12, Quaternion.identity);
             kit.Frustum(p.Red, foot + Vector3.up * 2.5f * k, 0.77f * k, 0.71f * k, 0.75f * k, 12, Quaternion.identity);
             kit.Cylinder(p.Navy, foot + Vector3.up * 3.9f * k, 0.88f * k, 0.18f * k, 12);
-            // Fener şimdilik sönük: lamba camı koyu kalır (yakmak için HorizonLighthouseLit = true yapılır).
-            kit.Cylinder(HorizonLighthouseLit ? p.Glow : p.Navy, foot + Vector3.up * 4.08f * k, 0.45f * k, 0.65f * k, 10);
+            // Lamba camı sönük halde koyudur; satın alınan ışık (BuildBeacon) üstüne gelir.
+            kit.Cylinder(p.Navy, foot + Vector3.up * 4.08f * k, 0.45f * k, 0.65f * k, 10);
             kit.Frustum(p.Coral, foot + Vector3.up * 4.73f * k, 0.7f * k, 0.03f * k, 0.65f * k, 12, Quaternion.identity);
 
             // Küçük tahta rıhtım.

@@ -54,6 +54,8 @@ namespace Tidebound.EditorTools
             map["Jelly"] = HarborAssets.Lit("AqJelly", new Color(0.65f, 0.95f, 1f), 0.1f, new Color(0.2f, 0.7f, 0.9f));
             map["Light"] = HarborAssets.Lit("AqLight", new Color(1f, 0.93f, 0.62f), 0.1f, new Color(1f, 0.85f, 0.4f));
             map["Teak"] = HarborAssets.Lit("AqTeak", new Color(0.45f, 0.30f, 0.18f));
+            map["Cork"] = HarborAssets.Lit("AqCork", new Color(0.78f, 0.57f, 0.34f));
+            map["Paper"] = HarborAssets.Lit("AqPaper", new Color(0.99f, 0.95f, 0.83f));
             map["Shell"] = HarborAssets.Lit("AqShell", new Color(0.98f, 0.86f, 0.80f));
             // Güverte tahtaları: sıcak, açık turuncu-kahve tonlar; aralarındaki koyu dolgu çizgi gibi görünür.
             map["DeckA"] = HarborAssets.Lit("AqDeckA", new Color(0.82f, 0.56f, 0.32f));

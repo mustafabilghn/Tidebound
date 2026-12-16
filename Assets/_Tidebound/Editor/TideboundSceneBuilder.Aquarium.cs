@@ -33,7 +33,8 @@ namespace Tidebound.EditorTools
         private static readonly Vector2 HallOrigin = new Vector2(14.5f, 62f);
 
         private const float AquariumPadY = 1.17f;
-        private const int VisitorCount = 20;
+        // Fener yanınca gelen sayısı artar: aynı anda daha çok kişi görünsün.
+        private const int VisitorCount = 30;
         // Gömülü hazinenin yeri (yapının merkezine göre x, z): adanın batı kumsalı.
         private static readonly Vector2 TreasureAt = new Vector2(-33f, -6f);
 
@@ -344,18 +345,41 @@ namespace Tidebound.EditorTools
                 return node;
             }
 
-            foreach (string group in new[] { "shell", "props", "s5", "s0" }) ends[group] = art.EndsOf(group);
+            // Yapım evreleri: bölüm, çizim grubu, parçaların düştüğü yükseklik, süre, kameranın baktığı yer ve geri çekilmesi.
+            var plan = new (int room, string group, float drop, float seconds, Vector3 look, float zoom)[]
+            {
+                (0, "shell0", 6f, 3.4f, new Vector3(0f, 2f, -3f), 2.3f),
+                (0, "props0", 4f, 3.2f, new Vector3(0f, 2f, -10f), 1.8f),
+                (1, "shell1", 6f, 2.4f, new Vector3(-21f, 3f, -4f), 1.7f),
+                (1, "props1", 4f, 0.5f, new Vector3(-21f, 3f, -4f), 1.6f),
+                (2, "shell2", 5f, 2.6f, new Vector3(0f, 1f, -19f), 2.4f),
+                (2, "props2", 4f, 2.6f, new Vector3(0f, 1f, -19f), 2.3f),
+                (3, "shell3", 6f, 2.6f, new Vector3(21f, 3f, -4f), 1.8f),
+                (3, "props3", 4f, 1.2f, new Vector3(21f, 3f, -4f), 1.6f),
+                (4, "shell4", 6f, 4.2f, new Vector3(0f, 6f, 10f), 2.2f),
+                (4, "props4", 4f, 1.4f, new Vector3(0f, 8f, 12f), 1.9f),
+                (4, "s5", 4f, 2.4f, new Vector3(0f, 7f, 12f), 1.5f)
+            };
+            foreach (var step in plan) ends[step.group] = art.EndsOf(step.group);
             Piece("island", "Susler", island);
             BuildIsland(island, art, kinds);
 
-            Transform shell = Piece("shell", "Evre_Salon", hall);
-            Transform props = Piece("props", "Evre_Donanim", hall);
+            var shells = new Transform[Aquarium.Rooms];
+            var propses = new Transform[Aquarium.Rooms];
+            var ropes = new GameObject[Aquarium.Rooms - Aquarium.FirstRopedRoom];
+            for (int room = 0; room < Aquarium.Rooms; room++)
+            {
+                shells[room] = Piece("shell" + room, "Evre_Salon" + room, hall);
+                propses[room] = Piece("props" + room, "Evre_Donanim" + room, hall);
+                if (room >= Aquarium.FirstRopedRoom) ropes[room - Aquarium.FirstRopedRoom] = Piece("rope" + room, "Ip" + room, hall).gameObject;
+            }
+
             var tanks = new Transform[Aquarium.Spots];
             for (int s = 0; s < Aquarium.Spots; s++)
-                tanks[s] = Piece("s" + s, s == Aquarium.OceanSpot ? "Evre_Okyanus" : s == 0 ? "Evre_Tank0" : "Tank" + s, hall);
+                tanks[s] = Piece("s" + s, s == Aquarium.OceanSpot ? "Evre_Okyanus" : "Tank" + s, hall);
 
             // ---- Canlılar: her tür kendi kökünde; kaydırılmadan yerinde durur.
-            Transform[] fishRoots = BuildAquariumFish(hall, props, art, baker);
+            Transform[] fishRoots = BuildAquariumFish(hall, propses[0], tanks[Aquarium.OceanSpot], art, baker, roots);
 
             baker.Finish();
             foreach (Object o in temporary) Object.DestroyImmediate(o);
@@ -385,9 +409,8 @@ namespace Tidebound.EditorTools
             for (int s = 0; s < Aquarium.Spots; s++)
                 padPositions[s] = HallAt(aquariumViews[s].x, art.HeightAt(aquariumViews[s].x, aquariumViews[s].y) + 0.01f, aquariumViews[s].y);
             padPositions[Aquarium.HallPad] = HallAt(0f, AquariumPadY, -19.4f);
-            // Dalış istasyonu: dalış iskelesinin kıyıdaki başında.
-            padPositions[Aquarium.DivePad] = new Vector3(DivePierRing.x, AquariumPadY, 34.5f + HorizonShift);
             padPositions[Aquarium.SubPad] = new Vector3(SubPierRing.x, AquariumPadY, 34.5f + HorizonShift);
+            padPositions[Aquarium.LighthousePad] = LighthousePadAt;
 
             Transform targets = Empty("Hedefler", world).transform;
             var padTargets = new Transform[Aquarium.Pads];
@@ -404,21 +427,24 @@ namespace Tidebound.EditorTools
             hallSample.Box(palette["Teak"], new Vector3(-0.23f, 0.56f, 0f), new Vector3(0.56f, 0.05f, 0.78f), Quaternion.Euler(0f, 0f, 28f));
             hallSample.Box(palette["Teak"], new Vector3(0.23f, 0.56f, 0f), new Vector3(0.56f, 0.05f, 0.78f), Quaternion.Euler(0f, 0f, -28f));
             Mesh hallSampleMesh = HarborAssets.Save("AquariumPadHall", hallSample.ToMesh("AquariumPadHall"));
-            // Dalış noktasında maske ve hava tüpü döner.
-            var diveSample = new MeshKit();
-            diveSample.Box(palette["WoodDark"], new Vector3(0f, 0.03f, 0f), new Vector3(0.98f, 0.06f, 0.72f));
-            diveSample.Cylinder(palette["Yellow"], new Vector3(-0.22f, 0.06f, 0f), 0.15f, 0.62f, 10, palette["Metal"]);
-            diveSample.Box(palette["Navy"], new Vector3(0.2f, 0.34f, 0f), new Vector3(0.4f, 0.22f, 0.12f));
-            diveSample.Box(palette["Teal"], new Vector3(0.2f, 0.34f, -0.065f), new Vector3(0.3f, 0.14f, 0.02f));
-            Mesh diveSampleMesh = HarborAssets.Save("AquariumPadDive", diveSample.ToMesh("AquariumPadDive"));
             Mesh subSampleMesh = SubSample(out Material[] subSampleMaterials);
+            // Fener noktasında küçük bir deniz feneri döner.
+            var lightSample = new MeshKit();
+            lightSample.Cylinder(palette["WoodDark"], new Vector3(0f, 0f, 0f), 0.3f, 0.08f, 12);
+            lightSample.Frustum(p.White, new Vector3(0f, 0.08f, 0f), 0.22f, 0.15f, 0.6f, 12, Quaternion.identity);
+            lightSample.Frustum(p.Red, new Vector3(0f, 0.28f, 0f), 0.2f, 0.18f, 0.16f, 12, Quaternion.identity);
+            lightSample.Cylinder(p.Glow, new Vector3(0f, 0.68f, 0f), 0.12f, 0.18f, 10);
+            lightSample.Frustum(p.Coral, new Vector3(0f, 0.86f, 0f), 0.19f, 0.01f, 0.16f, 12, Quaternion.identity);
+            Mesh lightSampleMesh = HarborAssets.Save("AquariumPadLight", lightSample.ToMesh("AquariumPadLight"));
             for (int i = 0; i < Aquarium.Pads; i++)
             {
-                string name = i == Aquarium.HallPad ? "Salon" : i == Aquarium.DivePad ? "Dalis" : i == Aquarium.SubPad ? "Denizalti" : "Tank" + i;
+                string name = i == Aquarium.HallPad ? "Salon" : i == Aquarium.SubPad ? "Denizalti"
+                    : i == Aquarium.LighthousePad ? "Fener" : "Tank" + i;
                 Transform pad = BuildAquariumPad(aquarium, player, i, "AkvaryumNokta_" + name, padPositions[i],
-                    i == Aquarium.HallPad ? hallSampleMesh : i == Aquarium.DivePad ? diveSampleMesh : i == Aquarium.SubPad ? subSampleMesh : sampleMesh,
-                    i == Aquarium.HallPad ? hallSample.Materials : i == Aquarium.DivePad ? diveSample.Materials
-                    : i == Aquarium.SubPad ? subSampleMaterials : sample.Materials);
+                    i == Aquarium.HallPad ? hallSampleMesh : i == Aquarium.SubPad ? subSampleMesh
+                    : i == Aquarium.LighthousePad ? lightSampleMesh : sampleMesh,
+                    i == Aquarium.HallPad ? hallSample.Materials : i == Aquarium.SubPad ? subSampleMaterials
+                    : i == Aquarium.LighthousePad ? lightSample.Materials : sample.Materials);
                 padTargets[i] = Marker(targets, "Hedef_" + name, padPositions[i] + Vector3.up * 4.2f);
                 pad.SetParent(hall, true);
             }
@@ -433,16 +459,14 @@ namespace Tidebound.EditorTools
             Set(aquarium, "player", player);
             Set(aquarium, "cameraRig", cameraRig);
             // Gece ışıkları: her biri aydınlattığı şeyin altında.
-            GrandLights(shell, tanks, art, bounds);
-            Set(aquarium, "stages", new[] { shell, props, tanks[Aquarium.OceanSpot], tanks[0] });
-            Set(aquarium, "stageModels", new[] { filters["shell"], filters["props"], filters["s5"], filters["s0"] });
-            Set(aquarium, "shellEnds", ends["shell"]);
-            Set(aquarium, "furnishEnds", ends["props"]);
-            Set(aquarium, "oceanEnds", ends["s5"]);
-            Set(aquarium, "tankEnds", ends["s0"]);
-            // Parçalar ne kadar yükseklikten düşer ve her evre kaç saniyede biter.
-            Set(aquarium, "stageDrops", new[] { 6f, 4f, 4f, 3f });
-            Set(aquarium, "stageSeconds", new[] { 3.8f, 3.8f, 2.4f, 1.4f });
+            GrandLights(shells, tanks, art, bounds);
+            aquarium.ConfigureStages(plan.Select(step => new Aquarium.Stage
+            {
+                room = step.room, node = roots[step.group], model = filters[step.group], ends = ends[step.group],
+                drop = step.drop, seconds = step.seconds, look = step.look, zoom = step.zoom
+            }).ToArray(), ropes);
+            // Sıradaki tank ev sularından tür isteyince ok adadaki vapur halkasını gösterir.
+            Set(aquarium, "homeTarget", Marker(targets, "Hedef_Eve", IslandBoardingRing + Vector3.up * 3.4f));
             Set(aquarium, "dig", dig);
 
             // ---- Çeşmelerin akan suyu ve şırıltısı: yapım bitince açılır.
@@ -504,6 +528,8 @@ namespace Tidebound.EditorTools
             Set(visitors, "baseY", DeckY);
             aquariumVisitors = visitors;
             Set(aquarium, "visitors", visitors);
+            lighthouseBeacon = BuildBeacon();
+            Set(aquarium, "beacon", lighthouseBeacon);
             Set(aquarium, "ticketTarget", ticketTarget);
             Set(aquarium, "padTargets", padTargets);
             Set(aquarium, "tanks", tanks);
@@ -572,7 +598,8 @@ namespace Tidebound.EditorTools
 
         // ---------------------------------------------------------------- Canlılar
 
-        private Transform[] BuildAquariumFish(Transform hall, Transform props, AquariumArt art, PaintBaker baker)
+        private Transform[] BuildAquariumFish(Transform hall, Transform props, Transform ocean, AquariumArt art, PaintBaker baker,
+            Dictionary<string, Transform> groupRoots)
         {
             var deep = new DeepModels();
             var paints = new AquariumPalette(p);
@@ -627,13 +654,15 @@ namespace Tidebound.EditorTools
             foreach (AquariumArt.Guest guest in art.Guests)
             {
                 int slot = (int)guest.id;
-                Transform node = One(roots[slot], "Canli" + counts[slot]++, guest.id, guest.at, guest.yaw, guest.pitch, guest.scale);
+                // Dev tanktaki ama yeri başka tank olan canlı (vatoz) o tankla değil dev tankla görünür.
+                Transform home = guest.group == "s" + Aquarium.OceanSpot && Aquarium.SpotOf(slot) != Aquarium.OceanSpot ? ocean : roots[slot];
+                Transform node = home == ocean ? One(home, "Konuk_" + guest.id, guest.id, guest.at, guest.yaw, guest.pitch, guest.scale)
+                    : One(home, "Canli" + counts[slot]++, guest.id, guest.at, guest.yaw, guest.pitch, guest.scale);
                 Mesh mesh = Model(guest.id).mesh;
-                float half = mesh.bounds.size.z * Model(guest.id).scale * guest.scale * 0.5f;
-                Swimming(node, guest, half, art, seed++);
+                Swimming(node, guest, mesh.bounds.size * (Model(guest.id).scale * guest.scale), art, seed++);
             }
 
-            // Elle çizilen kaplumbağalar.
+            // Elle çizilen kaplumbağalar: havuzda elips çizerek dolaşır, yüzgeçleri çırpar.
             foreach (AquariumArt.Guest one in art.Customs)
             {
                 int slot = (int)one.id;
@@ -641,11 +670,46 @@ namespace Tidebound.EditorTools
                 node.localRotation = Quaternion.Euler(one.pitch, one.yaw, 0f);
                 Mesh mesh = baker.Bake(art.Group(one.group), "AqG_" + one.group, out Material[] materials);
                 Instance("Govde", node, mesh, materials, Vector3.zero, false);
+                foreach (AquariumArt.Limb limb in art.Limbs)
+                {
+                    if (limb.owner != one.group) continue;
+                    Mesh limbMesh = baker.Bake(art.Group(limb.group), "AqG_" + limb.group, out Material[] limbMaterials);
+                    Transform joint = Empty("Yuzgec", node, limb.pivot).transform;
+                    Instance("Govde", joint, limbMesh, limbMaterials, Vector3.zero, false);
+                    var flipper = joint.gameObject.AddComponent<Flipper>();
+                    Set(flipper, "flap", limb.flap);
+                    Set(flipper, "sweep", limb.sweep);
+                    Set(flipper, "rate", limb.rate);
+                    Set(flipper, "side", limb.side);
+                }
+
                 var swim = node.gameObject.AddComponent<AquariumFish>();
-                Set(swim, "range", new Vector3(0f, 0.05f, 0f));
-                Set(swim, "speed", 0f);
+                Set(swim, "range", new Vector3(0f, 0.025f, 0f));
+                Set(swim, "bobSpeed", 0.8f);
+                Set(swim, "orbitSpeed", one.orbitSpeed);
+                Set(swim, "orbitCentre", one.orbitCentre);
+                Set(swim, "orbitRadii", one.orbitRadii);
+            }
+
+            // Süs sürüleri: tanklarında gidip gelir ya da havuzlarında tur atar; sıçrayanlar sudan fırlar.
+            foreach (AquariumArt.Roamer shoal in art.Roamers)
+            {
+                Transform parent = groupRoots.TryGetValue(shoal.parent, out Transform found) ? found : hall;
+                Transform node = Empty("Suru", parent, shoal.at).transform;
+                node.localRotation = Quaternion.Euler(0f, shoal.axis, 0f);
+                Mesh mesh = baker.Bake(art.Group(shoal.group), "AqG_" + shoal.group, out Material[] materials);
+                Instance("Govde", node, mesh, materials, Vector3.zero, false);
+                var swim = node.gameObject.AddComponent<AquariumFish>();
+                Set(swim, "range", shoal.range);
+                Set(swim, "speed", shoal.speed);
+                Set(swim, "axis", shoal.axis);
                 Set(swim, "posed", true);
-                Set(swim, "pose", new Vector2(one.pitch, one.yaw));
+                Set(swim, "pose", new Vector2(0f, shoal.axis));
+                if (shoal.orbitSpeed == 0f) continue;
+                Set(swim, "orbitSpeed", shoal.orbitSpeed);
+                Set(swim, "orbitCentre", shoal.orbitCentre);
+                Set(swim, "orbitRadii", shoal.orbitRadii);
+                Set(swim, "hop", shoal.hop);
             }
 
             foreach (AquariumArt.Guest statue in art.Statues)
@@ -656,43 +720,86 @@ namespace Tidebound.EditorTools
             return roots;
         }
 
-        // Canlının yüzüşü: tankının camları ve kendi boyu gidebileceği yolu belirler.
-        private static void Swimming(Transform node, AquariumArt.Guest guest, float half, AquariumArt art, int seed)
+        // Ok doğrultusunda dikdörtgenin içinde kalan en uzun mesafe.
+        private static float RoomAlong(Rect rect, Vector2 at, Vector2 direction)
+        {
+            float best = float.MaxValue;
+            if (direction.x > 0.001f) best = Mathf.Min(best, (rect.xMax - at.x) / direction.x);
+            else if (direction.x < -0.001f) best = Mathf.Min(best, (rect.xMin - at.x) / direction.x);
+            if (direction.y > 0.001f) best = Mathf.Min(best, (rect.yMax - at.y) / direction.y);
+            else if (direction.y < -0.001f) best = Mathf.Min(best, (rect.yMin - at.y) / direction.y);
+            return best;
+        }
+
+        // Canlının hareketi: hiçbiri yerinde durmaz. Yüzenler başlarının baktığı doğrultuda tanklarının içinde gidip gelir
+        // (yer varsa), yengeç yan yürür, ıstakoz ve dip canlıları ağır dolaşır, denizyıldızı döner, denizanası kabarıp büzülür.
+        private static void Swimming(Transform node, AquariumArt.Guest guest, Vector3 size, AquariumArt art, int seed)
         {
             SpeciesId id = guest.id;
-            bool stays = id == SpeciesId.Crab || id == SpeciesId.BlueCrab || id == SpeciesId.Lobster || id == SpeciesId.Starfish
-                || id == SpeciesId.SpiderCrab || id == SpeciesId.GiantIsopod || id == SpeciesId.TripodFish || id == SpeciesId.Seahorse
-                || id == SpeciesId.GlowJelly || id == SpeciesId.MoonJelly || id == SpeciesId.Octopus || id == SpeciesId.DumboOctopus;
-            bool sideways = Mathf.Abs(Mathf.Abs(Mathf.DeltaAngle(0f, guest.yaw)) - 90f) <= 35f && Mathf.Abs(guest.pitch) < 1f;
-            float room = 0f, speed = 0f;
+            bool scuttle = id == SpeciesId.Crab || id == SpeciesId.BlueCrab;
+            bool crawl = scuttle || id == SpeciesId.Lobster || id == SpeciesId.SpiderCrab || id == SpeciesId.GiantIsopod || id == SpeciesId.TripodFish;
+            bool star = id == SpeciesId.Starfish;
+            bool jelly = id == SpeciesId.GlowJelly || id == SpeciesId.MoonJelly;
+            bool seahorse = id == SpeciesId.Seahorse;
+            bool octopus = id == SpeciesId.Octopus || id == SpeciesId.DumboOctopus;
+            float axis = scuttle ? guest.yaw + 90f : guest.yaw;
+            var direction = new Vector2(Mathf.Sin(axis * Mathf.Deg2Rad), Mathf.Cos(axis * Mathf.Deg2Rad));
+            float turn = (axis - guest.yaw) * Mathf.Deg2Rad;
+            float half = Mathf.Abs(Mathf.Cos(turn)) * size.z * 0.5f + Mathf.Abs(Mathf.Sin(turn)) * size.x * 0.5f;
+            var here = new Vector2(guest.at.x, guest.at.z);
+
+            float room = 0f;
             bool ocean = Mathf.Abs(guest.at.x) < 14.4f && guest.at.z > 19f;
             if (ocean)
             {
-                room = Mathf.Min(5f, 14.2f - half - Mathf.Abs(guest.at.x));
-                speed = 0.45f + seed % 4 * 0.12f;
+                // Okyanus tankı: sürüler ve büyük balıklar için geniş yol, ama kimse camdan taşmaz.
+                var tank = new Rect(-14.2f, 19.3f, 28.4f, 14.5f);
+                room = Mathf.Min(5.5f, Mathf.Min(RoomAlong(tank, here, direction), RoomAlong(tank, here, -direction)) - half - 0.15f);
             }
             else
-                foreach (var (_, rect, level) in art.Footprints)
+            {
+                bool inTank = false;
+                foreach (var (_, rect, level, _) in art.Footprints)
                 {
-                    if (!rect.Contains(new Vector2(guest.at.x, guest.at.z)) || guest.at.y < level || guest.at.y > level + 5f) continue;
-                    room = Mathf.Min(guest.at.x - rect.xMin, rect.xMax - guest.at.x) - half - 0.15f;
-                    speed = 0.25f + seed % 3 * 0.07f;
+                    if (!rect.Contains(here) || guest.at.y < level || guest.at.y > level + 5f) continue;
+                    room = Mathf.Min(RoomAlong(rect, here, direction), RoomAlong(rect, here, -direction)) - half - 0.15f;
+                    inTank = true;
                     break;
                 }
 
-            if (stays || !sideways || room < 0.2f) speed = 0f;
+                // Havuzdaki kayalıkta yürüyenler: kendi kayalarının üstünde küçük bir yol.
+                if (!inTank && crawl) room = 0.35f;
+            }
+
+            float speed = 0f;
+            if (room >= 0.2f && !star && !seahorse)
+            {
+                if (jelly) speed = 0.07f;
+                else if (crawl) speed = scuttle ? 0.22f : 0.1f + seed % 3 * 0.025f;
+                else if (octopus) speed = 0.13f + seed % 3 * 0.02f;
+                else speed = ocean ? 0.45f + seed % 4 * 0.12f : 0.25f + seed % 3 * 0.07f;
+            }
+
             // Meydandaki havuzun balıkları havuzun içinde tur atar.
             var pool = new Vector3(0f, guest.at.y, AquariumArt.PlazaPoolZ);
             bool fountain = guest.at.y < AquariumArt.FL + 1f && Vector3.Distance(guest.at, pool) < AquariumArt.PlazaPoolRadius;
-            bool jelly = id == SpeciesId.GlowJelly || id == SpeciesId.MoonJelly;
-            bool floor = id == SpeciesId.Crab || id == SpeciesId.BlueCrab || id == SpeciesId.Lobster || id == SpeciesId.Starfish
-                || id == SpeciesId.SpiderCrab || id == SpeciesId.GiantIsopod;
+            bool floor = crawl;
             var swim = node.gameObject.AddComponent<AquariumFish>();
-            Set(swim, "range", new Vector3(speed > 0f ? room : 0f, jelly ? 0.22f : floor ? 0f : ocean ? 0.25f : 0.07f, speed > 0f ? 0.06f : 0f));
+            float lift = jelly ? 0.22f : floor ? 0f : seahorse ? 0.2f : octopus ? 0.1f : ocean ? 0.25f : 0.07f;
+            Set(swim, "range", new Vector3(speed > 0f ? room : 0f, lift, speed > 0f ? 0.06f : 0f));
             Set(swim, "speed", speed);
+            Set(swim, "axis", axis);
             Set(swim, "bobSpeed", jelly ? 1.6f : 1.1f);
             Set(swim, "posed", true);
             Set(swim, "pose", new Vector2(guest.pitch, guest.yaw));
+            Set(swim, "scuttle", scuttle);
+            Set(swim, "crawl", crawl);
+            Set(swim, "pulse", jelly ? 0.1f : octopus ? 0.05f : 0f);
+            if (star) Set(swim, "spin", seed % 2 == 0 ? 7f : -7f);
+            if (star) Set(swim, "drift", new Vector3(0.04f, 0f, 0.04f));
+            else if (seahorse) Set(swim, "drift", new Vector3(0.14f, 0.05f, 0.1f));
+            else if (jelly && speed == 0f) Set(swim, "drift", new Vector3(0.28f, 0.05f, 0.22f));
+            else if (speed == 0f) Set(swim, "drift", new Vector3(0.16f, 0.05f, 0.12f));
             if (!fountain) return;
             Set(swim, "range", new Vector3(0f, 0.04f, 0f));
             Set(swim, "orbitSpeed", 15f);
@@ -859,20 +966,21 @@ namespace Tidebound.EditorTools
             // Palmiye ve kayalar salon alınmadan da oradadır.
             foreach (var (at, radius) in art.ShoreCircles) Block(o.x + at.x, o.y + at.y, radius);
 
-            var walls = art.Walls.Select(w => new WalkArea.Wall(o + w.a, o + w.b, w.half)).ToList();
-            foreach (var (_, rect, _) in art.Footprints)
+            var walls = art.Walls.Select(w => new WalkArea.Wall(o + w.a, o + w.b, w.half, w.room)).ToList();
+            foreach (var (_, rect, _, room) in art.Footprints)
             {
                 Vector2 a = o + new Vector2(rect.xMin - 0.15f, rect.yMin - 0.15f), b = o + new Vector2(rect.xMax + 0.15f, rect.yMin - 0.15f);
                 Vector2 c = o + new Vector2(rect.xMax + 0.15f, rect.yMax + 0.15f), d = o + new Vector2(rect.xMin - 0.15f, rect.yMax + 0.15f);
-                walls.Add(new WalkArea.Wall(a, b, 0.08f));
-                walls.Add(new WalkArea.Wall(b, c, 0.08f));
-                walls.Add(new WalkArea.Wall(c, d, 0.08f));
-                walls.Add(new WalkArea.Wall(d, a, 0.08f));
+                walls.Add(new WalkArea.Wall(a, b, 0.08f, room));
+                walls.Add(new WalkArea.Wall(b, c, 0.08f, room));
+                walls.Add(new WalkArea.Wall(c, d, 0.08f, room));
+                walls.Add(new WalkArea.Wall(d, a, 0.08f, room));
             }
 
             walkArea.ConfigureHall(walls.ToArray(),
-                art.Circles.Select(c => new WalkArea.Blocker(o.x + c.at.x, o.y + c.at.y, c.radius)).ToArray(),
-                art.Slopes.Select(s => new WalkArea.Slope(o + s.from, o + s.to, s.half, s.low - AquariumArt.F, s.high - AquariumArt.F, s.hump)).ToArray());
+                art.Circles.Select(c => new WalkArea.Blocker(o.x + c.at.x, o.y + c.at.y, c.radius, c.room)).ToArray(),
+                art.Slopes.Select(s => new WalkArea.Slope(o + s.from, o + s.to, s.half, s.low - AquariumArt.F, s.high - AquariumArt.F, s.hump, s.room)).ToArray(),
+                art.Closed.Select(w => new WalkArea.Wall(o + w.a, o + w.b, 0.12f, w.room)).ToArray());
         }
 
         /// <summary>Ziyaretçi yolları: düz yürünebilen nokta çiftleri, yürüme alanı kurulduktan sonra ölçülür.</summary>
@@ -900,7 +1008,7 @@ namespace Tidebound.EditorTools
             int hubs = nodes.Count;
             nodes.AddRange(aquariumViews);
 
-            walkArea.HallOpen = true;
+            walkArea.HallRooms = Aquarium.Rooms;
             var links = new List<int>();
             var reached = new bool[nodes.Count];
             try
@@ -947,7 +1055,7 @@ namespace Tidebound.EditorTools
             }
             finally
             {
-                walkArea.HallOpen = false;
+                walkArea.HallRooms = 0;
             }
 
             var views = new int[Aquarium.Spots];

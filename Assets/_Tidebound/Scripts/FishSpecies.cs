@@ -53,16 +53,6 @@ namespace Tidebound
             "Giant Isopod", "Tripod Fish", "Dumbo Octopus", "Blobfish", "Chimaera", "Spider Crab"
         };
 
-        // Derin deniz türlerinin günlükte, bulunana kadar görünen ipucu (yerleşimle uyumlu olmalı; FirstDeep'ten başlar).
-        private static readonly string[] Hints =
-        {
-            "Roams open shallows", "Above the coral garden", "In the tall kelp", "Among stone needles", "Deep inside the cave", "Above the first drop",
-            "A light in the dark", "By the giant anchor", "In the sunken ruins", "Near the lost plane", "In the glowing forest",
-            "High above the arch", "Under the rock arch", "Circles the shipwreck",
-            "By the whale bones", "On the far east plain", "Over the whale bones", "Down in the trench", "Among the crystals",
-            "Near the hot vents"
-        };
-
         private static readonly string[] Titles =
         {
             "Pier Shallows", "Sea Bass Cove", "Rocky Shore", "Night Waters", "Open Sea", "Twilight Zone", "Midnight Zone", "The Abyss"
@@ -71,12 +61,10 @@ namespace Tidebound
         private static readonly string[] Places =
         {
             "Found at the Pier", "Found at Sea Bass Cove", "Found at Crab Cove", "Found in Squid Waters",
-            "Found by diving off the island", "By submarine, down to 50 m", "By submarine, down to 100 m", "By submarine, down to 185 m"
+            "Found by diving off the island", "By submarine, down to 400 m", "By submarine, down to 800 m", "By submarine, down to 1,500 m"
         };
 
         public static string NameOf(int slot) => Names[slot];
-        /// <summary>Bulunmamış derin deniz türünün nerede aranacağı; diğer türlerde null.</summary>
-        public static string HintOf(int slot) => slot >= Starts[FirstDeepPage] ? Hints[slot - Starts[FirstDeepPage]] : null;
         public static string TitleOfPage(int page) => Titles[page];
         public static string PlaceOfPage(int page) => Places[page];
         public static int PageSize(int page) => Sizes[page];

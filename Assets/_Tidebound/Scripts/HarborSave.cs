@@ -29,6 +29,7 @@ namespace Tidebound
         public List<string> speciesClaimed = new List<string>();
         /// <summary>Akvaryumun satın alınanları: "Hall", "Tank1".."Tank4", "Fish:Sardine"...</summary>
         public List<string> aquarium = new List<string>();
+        public List<string> orders = new List<string>();
         public int[] journalMisses = new int[0];
         public bool horizonShown;
         public float dayTime;

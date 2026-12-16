@@ -20,7 +20,7 @@ namespace Tidebound
         [SerializeField] private Harbor harbor;
         [SerializeField] private HarborPlayer player;
         [SerializeField] private HarborEffects effects;
-        [Tooltip("Aquarium.Pads içindeki numarası: 0-12 tanklar, sonra salon, dalış ve denizaltı.")]
+        [Tooltip("Aquarium.Pads içindeki numarası: 0-12 tanklar, sonra salon, denizaltı ve fener.")]
         [SerializeField, Min(0)] private int pad;
         [SerializeField, Min(0.3f)] private float radius = 0.9f;
         [SerializeField] private Transform visual;
@@ -38,6 +38,7 @@ namespace Tidebound
         private float pop;
         private bool armed;
         private int shownItem = -2;
+        private int shownHave = -1;
 
         private void Start()
         {
@@ -54,12 +55,12 @@ namespace Tidebound
                 bool appearing = next && !visual.gameObject.activeSelf;
                 visual.gameObject.SetActive(next);
                 shownItem = offer.item;
+                shownHave = -1;
                 hold = 0f;
                 armed = false;
                 if (next)
                 {
                     titleText.text = offer.title;
-                    hintText.text = offer.hint;
                     // Yeni teklif yeniden büyüyerek belirir.
                     pop = 0f;
                     if (appearing && Time.timeSinceLevelLoad > 0.5f) effects.Sparkle(transform.position + Vector3.up * 0.6f, 16);
@@ -68,6 +69,12 @@ namespace Tidebound
 
             if (!next) return;
 
+            if (offer.have != shownHave)
+            {
+                shownHave = offer.have;
+                hintText.text = offer.Locked ? $"{offer.hint}  {offer.have}/{offer.need}" : offer.hint;
+            }
+
             pop = Mathf.MoveTowards(pop, 1f, Time.deltaTime / PopSeconds);
             visual.localScale = Vector3.one * (Mathf.Sin(pop * Mathf.PI * 0.5f) + Mathf.Sin(pop * Mathf.PI) * 0.2f);
 
@@ -75,10 +82,16 @@ namespace Tidebound
             offset.y = 0f;
             bool inside = offset.sqrMagnitude <= radius * radius;
             int price = offer.price;
-            bool affordable = harbor.Gold >= price;
+            bool locked = offer.Locked;
+            bool affordable = !locked && harbor.Gold >= price;
 
             disc.sharedMaterial = affordable ? readyMaterial : idleMaterial;
-            if (inside && !affordable)
+            if (inside && locked)
+            {
+                priceText.text = $"Not caught yet  {offer.have}/{offer.need}";
+                priceText.color = MissingText;
+            }
+            else if (inside && !affordable)
             {
                 priceText.text = $"Not enough gold  {GoldText.Short(harbor.Gold)}/{GoldText.Short(price)}";
                 priceText.color = MissingText;
