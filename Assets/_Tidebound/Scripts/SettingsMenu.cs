@@ -44,13 +44,7 @@ namespace Tidebound
         [SerializeField] private FishOrders orders;
         [SerializeField] private DiveShop shop;
         [SerializeField] private Light sun;
-        [SerializeField] private Aquarium aquarium;
-        [Tooltip("Dalış açılana kadar görünmeyen satırlar.")]
-        [SerializeField] private GameObject[] diveRows = new GameObject[0];
-        [Tooltip("Denizaltı hazır olana kadar görünmeyen satırlar.")]
-        [SerializeField] private GameObject[] subRows = new GameObject[0];
         [SerializeField] private TMP_Text openKeyText;
-        [SerializeField] private TMP_Text menuKeyText;
 
         private LightShadows sunShadows;
         private AudioSource tick;
@@ -80,11 +74,16 @@ namespace Tidebound
             fullscreenButton.gameObject.SetActive(false);
             Transform fullscreenName = panel.transform.Find("Ad_Fullscreen");
             if (fullscreenName != null) fullscreenName.gameObject.SetActive(false);
+            // Gölge satırı boşalan yere çıkar, "SCREEN" başlığının altında delik kalmaz.
+            var shadowsRect = (RectTransform)shadowsButton.transform;
+            shadowsRect.anchoredPosition = new Vector2(shadowsRect.anchoredPosition.x,
+                ((RectTransform)fullscreenButton.transform).anchoredPosition.y);
+            if (fullscreenName != null && panel.transform.Find("Ad_Shadows") is Transform shadowsName)
+                ((RectTransform)shadowsName).anchoredPosition = ((RectTransform)fullscreenName).anchoredPosition;
             var resumeRect = (RectTransform)resumeButton.transform;
             resumeRect.anchoredPosition = new Vector2(0f, resumeRect.anchoredPosition.y);
-            // Tarayıcıda Esc tam ekrandan çıkarır; oyun P'yi gösterir (Esc de çalışmaya devam eder).
+            // Tarayıcıda Esc tam ekrandan çıkarır; dişlinin altında P yazar (Esc de çalışmaya devam eder).
             openKeyText.text = "P";
-            menuKeyText.text = "P";
 #endif
             masterSlider.onValueChanged.AddListener(value => { GameSettings.Master = value; Changed(true); });
             effectsSlider.onValueChanged.AddListener(value => { GameSettings.Effects = value; Changed(true); });
@@ -149,10 +148,6 @@ namespace Tidebound
 
         private void Refresh()
         {
-            bool dive = aquarium.DiveOwned;
-            foreach (GameObject row in diveRows) row.SetActive(dive);
-            bool sub = aquarium.SubReady;
-            foreach (GameObject row in subRows) row.SetActive(sub);
             masterSlider.SetValueWithoutNotify(GameSettings.Master);
             effectsSlider.SetValueWithoutNotify(GameSettings.Effects);
             ambienceSlider.SetValueWithoutNotify(GameSettings.Ambience);
