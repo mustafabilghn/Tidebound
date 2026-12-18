@@ -20,6 +20,7 @@ namespace Tidebound
         [SerializeField] private Harbor harbor;
         [SerializeField] private HarborAudio sounds;
         [SerializeField] private HarborEffects effects;
+        [SerializeField] private Aquarium aquarium;
         [SerializeField] private GameObject bookRoot;
         [SerializeField] private TMP_Text titleText;
         [SerializeField] private TMP_Text subtitleText;
@@ -88,7 +89,7 @@ namespace Tidebound
         private void Update()
         {
             Keyboard keys = Keyboard.current;
-            if (keys != null)
+            if (keys != null && !SettingsMenu.Blocking && !RewardedAd.Showing && !QuickUpgrade.Blocking && !PlatformLink.Loading)
             {
                 if (keys.jKey.wasPressedThisFrame) Toggle();
                 else if (IsOpen)
@@ -143,6 +144,14 @@ namespace Tidebound
         public void TestDiscover()
         {
             for (int slot = 0; slot < FishSpecies.PageStart(3) + 1; slot++) state[slot] = Claimed;
+            Refresh();
+        }
+
+        /// <summary>Yalnızca editörde, deneme için: koşula uyan türler bulunmuş ve ödülü alınmış sayılır.</summary>
+        public void TestDiscover(System.Predicate<int> which)
+        {
+            for (int slot = 0; slot < state.Length; slot++)
+                if (which(slot)) state[slot] = Claimed;
             Refresh();
         }
 
@@ -295,6 +304,9 @@ namespace Tidebound
             Refresh();
         }
 
+        // Kilitli sayfanın balıkları, gölgeleri ve yeri gösterilmez; yalnız neyin açacağı yazar.
+        private bool Revealed(int index) => FishSpecies.PageOpen(index) && (index < FishSpecies.FirstDeepPage || aquarium.SubReady);
+
         private bool PageHasReward(int index)
         {
             for (int i = 0; i < FishSpecies.PageSize(index); i++)
@@ -330,14 +342,14 @@ namespace Tidebound
             {
                 bool reward = PageHasReward(i);
                 HasReward |= reward;
-                tabs[i].Apply(i == page, !FishSpecies.PageOpen(i), reward);
+                tabs[i].Apply(i == page, !Revealed(i), reward);
             }
 
             openBadge.SetActive(HasReward);
 
-            bool open = FishSpecies.PageOpen(page);
-            titleText.text = FishSpecies.TitleOfPage(page);
-            subtitleText.text = FishSpecies.PlaceOfPage(page);
+            bool open = Revealed(page);
+            titleText.text = open ? FishSpecies.TitleOfPage(page) : "???";
+            subtitleText.text = open ? FishSpecies.PlaceOfPage(page) : "Build the submarine first";
             pageText.text = $"{page + 1} / {FishSpecies.Pages}";
             previousButton.gameObject.SetActive(page > 0);
             nextButton.gameObject.SetActive(page < FishSpecies.Pages - 1);
@@ -346,7 +358,7 @@ namespace Tidebound
             int size = FishSpecies.PageSize(page);
             for (int i = 0; i < cards.Length; i++)
             {
-                bool used = i < size;
+                bool used = open && i < size;
                 cards[i].gameObject.SetActive(used);
                 if (!used) continue;
                 CardLayout(i, size, out Vector2 at, out float cardScale);
@@ -358,12 +370,12 @@ namespace Tidebound
                 int current = state[slot];
                 if (current > Unseen) seen++;
                 int reward = harbor.Config.speciesReward[slot];
-                string unseen = !open ? "Locked" : FishSpecies.IsStarter(slot) ? "First catch" : $"{GoldText.Short(reward)} Gold";
+                string unseen = FishSpecies.IsStarter(slot) ? "First catch" : $"{GoldText.Short(reward)} Gold";
                 string done = reward > 0 ? "Collected" : "Discovered";
                 cards[i].Apply(current == Unseen ? silhouettes[slot] : icons[slot], FishSpecies.NameOf(slot), current, unseen, done, reward);
             }
 
-            countText.text = open ? $"Discovered  {seen} / {size}" : "Not discovered yet";
+            countText.text = open ? $"Discovered  {seen} / {size}" : string.Empty;
         }
     }
 }

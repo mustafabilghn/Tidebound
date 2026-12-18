@@ -39,6 +39,10 @@ namespace Tidebound.EditorTools
             face.position = board + new Vector3(0f, 2.22f, -0.17f) * AquariumArt.OrderScale;
 
             HarborUi.Fit(ui.Text("Baslik", face, Middle, new Vector2(0f, 151f), new Vector2(262f, 40f), "DIVE MISSIONS", 31f, PaperColor), 18f);
+            Image boardArea = ui.Image("Bolge", face, Middle, new Vector2(0f, 111f), new Vector2(220f, 34f), ui.Panel, new Color(0.08f, 0.50f, 0.55f));
+            boardArea.pixelsPerUnitMultiplier = 2f;
+            TextMeshProUGUI boardAreaText = ui.Text("Yazi", boardArea.transform, Middle, Vector2.zero, new Vector2(212f, 32f), "DIVE PIER", 22f, Color.white);
+            HarborUi.Fit(boardAreaText, 14f);
             var boardNotes = new FishOrders.Note[FishOrders.Slots];
             for (int i = 0; i < boardNotes.Length; i++) boardNotes[i] = BoardNote(face, i);
             RectTransform boardReward = HarborUi.Rect("Odul", face, Middle, new Vector2(0f, -70f), new Vector2(220f, 36f));
@@ -47,8 +51,12 @@ namespace Tidebound.EditorTools
             ui.Image("Altin", boardReward, Middle, new Vector2(5f, 0f), new Vector2(26f, 26f), ui.Coin, Color.white);
             TextMeshProUGUI boardGold = ui.Text("Tutar", boardReward, Middle, new Vector2(63f, 0f), new Vector2(82f, 36f), "10K", 31f, InkBrown);
             HarborUi.Fit(boardGold, 18f);
-            TextMeshProUGUI boardEmpty = ui.Text("Bos", face, Middle, new Vector2(0f, 24f), new Vector2(330f, 120f),
-                "Find every dive fish\nto unlock missions", 27f, InkBrown);
+            // Kilit yazısı tek bir geniş kâğıtta: üç görev kâğıdını örter.
+            RectTransform boardEmpty = HarborUi.Rect("Bos", face, Middle, new Vector2(0f, 24f), new Vector2(356f, 160f));
+            ui.Image("Kenar", boardEmpty, Middle, Vector2.zero, new Vector2(356f, 160f), ui.Panel, CoverEdge);
+            ui.Image("Kagit", boardEmpty, Middle, Vector2.zero, new Vector2(342f, 146f), ui.Panel, PaperColor);
+            ui.Text("Yazi", boardEmpty, Middle, Vector2.zero, new Vector2(330f, 130f),
+                "Catch all dive fish\nto unlock missions", 30f, InkBrown);
 
             // ---- Ekrandaki pencere.
             RectTransform panel = HarborUi.Rect("Siparisler", hud.transform, Middle, Vector2.zero, Vector2.zero);
@@ -66,6 +74,10 @@ namespace Tidebound.EditorTools
             ui.Image("BaslikTahta", panel, Middle, new Vector2(0f, 340f), new Vector2(536f, 82f), ui.Panel, CoverLeather);
             ui.Text("Baslik", panel, Middle, new Vector2(0f, 340f), new Vector2(520f, 80f), "DIVE MISSIONS", 52f, PaperColor);
 
+            Image screenArea = ui.Image("Bolge", panel, Middle, new Vector2(0f, 265f), new Vector2(520f, 42f), ui.Panel, new Color(0.08f, 0.50f, 0.55f));
+            screenArea.pixelsPerUnitMultiplier = 2f;
+            TextMeshProUGUI screenAreaText = ui.Text("Yazi", screenArea.transform, Middle, Vector2.zero, new Vector2(500f, 40f), "DIVE FROM THE PIER", 30f, Color.white);
+            HarborUi.Fit(screenAreaText, 18f);
             var screenNotes = new FishOrders.Card[FishOrders.Slots];
             for (int i = 0; i < screenNotes.Length; i++) screenNotes[i] = ScreenNote(panel, i);
 
@@ -76,20 +88,19 @@ namespace Tidebound.EditorTools
             TextMeshProUGUI screenGold = ui.Text("Tutar", screenReward, Middle, new Vector2(148f, 0f), new Vector2(190f, 70f), "10K", 52f, InkBrown);
             HarborUi.Fit(screenGold, 30f);
 
-            Image action = ui.Image("Dugme", panel, Middle, new Vector2(0f, -312f), new Vector2(420f, 80f), ui.Panel, new Color(0.62f, 0.44f, 0.26f));
+            Image action = ui.Image("Dugme", panel, Middle, new Vector2(0f, -312f), new Vector2(540f, 80f), ui.Panel, new Color(0.42f, 0.34f, 0.70f));
             action.raycastTarget = true;
             Button actionButton = ButtonOn(action);
-            TextMeshProUGUI actionText = ui.Text("Yazi", action.transform, Middle, Vector2.zero, new Vector2(400f, 70f), "CHANGE MISSION", 38f, Color.white);
+            TextMeshProUGUI actionText = ui.Text("Yazi", action.transform, Middle, Vector2.zero, new Vector2(520f, 70f), "WATCH AD TO CLAIM", 38f, Color.white);
+            HarborUi.Fit(actionText, 24f);
 
             TextMeshProUGUI panelEmpty = ui.Text("Bos", panel, Middle, new Vector2(0f, -20f), new Vector2(1000f, 240f),
-                "Find every dive fish\nto unlock missions", 44f, InkBrown);
+                "Catch all dive fish\nto unlock missions", 44f, InkBrown);
 
             Image cross = ui.Image("Kapat", panel, Middle, new Vector2(596f, 316f), new Vector2(76f, 76f), ui.Disc, PinRed);
             cross.raycastTarget = true;
             Button close = ButtonOn(cross);
             ui.Text("Carpi", cross.transform, Middle, Vector2.zero, new Vector2(70f, 70f), "X", 40f, Color.white);
-            ui.Text("Ipucu", panel, Middle, new Vector2(0f, -425f), new Vector2(900f, 50f), "E / Esc  close", 30f, Color.white,
-                TextAlignmentOptions.Center, true);
             panel.gameObject.SetActive(false);
 
             Set(orders, "harbor", harbor);
@@ -108,6 +119,10 @@ namespace Tidebound.EditorTools
             Set(orders, "worldRewardRow", boardReward.gameObject);
             Set(orders, "worldReward", boardGold);
             Set(orders, "worldEmpty", boardEmpty.gameObject);
+            Set(orders, "worldAreaBack", boardArea);
+            Set(orders, "worldArea", boardAreaText);
+            Set(orders, "panelAreaBack", screenArea);
+            Set(orders, "panelArea", screenAreaText);
             Set(orders, "panelRewardRow", screenReward.gameObject);
             Set(orders, "panelReward", screenGold);
             Set(orders, "actionButton", actionButton);
@@ -118,6 +133,7 @@ namespace Tidebound.EditorTools
             Set(orders, "closeButton", close);
             Set(orders, "closeZone", closeZone);
             Set(orders, "icons", speciesIcons);
+            Set(orders, "ad", BuildRewardedAd());
             orders.ConfigureNotes(boardNotes, screenNotes);
             UnityEditor.EditorUtility.SetDirty(orders);
 
@@ -150,7 +166,7 @@ namespace Tidebound.EditorTools
         // Penceredeki bir sipariş kâğıdı: raptiye, balığın resmi, adı ve adedi.
         private FishOrders.Card ScreenNote(Transform parent, int index)
         {
-            RectTransform root = HarborUi.Rect("Siparis" + index, parent, Middle, new Vector2((index - 1) * 372f, 38f), new Vector2(336f, 420f));
+            RectTransform root = HarborUi.Rect("Siparis" + index, parent, Middle, new Vector2((index - 1) * 372f, 26f), new Vector2(336f, 420f));
             root.localRotation = Quaternion.Euler(0f, 0f, AquariumArt.OrderNoteTilt[index] * 0.5f);
             ui.Image("Golge", root, Middle, new Vector2(9f, -10f), new Vector2(336f, 420f), ui.Panel, new Color(0.2f, 0.1f, 0.02f, 0.35f));
             ui.Image("Kagit", root, Middle, Vector2.zero, new Vector2(336f, 420f), ui.Panel, PaperColor);

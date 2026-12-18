@@ -83,6 +83,12 @@ namespace Tidebound
         [SerializeField] private Material lampOff;
         [Header("Zıpkın")]
         [SerializeField] private Harpoon harpoon;
+        [Tooltip("Zıpkının gücü, motor, far ve sonar buradan okunur.")]
+        [SerializeField] private DiveShop shop;
+        [Header("Sonar")]
+        [SerializeField] private GameObject sonar;
+        [SerializeField] private RectTransform sonarArrow;
+        [SerializeField] private TMP_Text sonarText;
         [SerializeField] private Transform muzzle;
         [SerializeField] private GameObject controls;
         [Tooltip("Ekranın ortasındaki nişan noktası.")]
@@ -116,6 +122,7 @@ namespace Tidebound
         private ChaseLook look;
         private float bubbleIn;
         private float spin;
+        private float baseRange, baseAngle, baseInner, basePower;
         private bool readySeen;
         private bool readyTold;
         private bool lureTold;
@@ -170,6 +177,11 @@ namespace Tidebound
         private void Awake()
         {
             look = new ChaseLook(FloorAt);
+            baseRange = headlight.range;
+            baseAngle = headlight.spotAngle;
+            baseInner = headlight.innerSpotAngle;
+            basePower = headlight.intensity;
+            sonar.SetActive(false);
             zone.gameObject.SetActive(false);
             entryMarker.gameObject.SetActive(false);
             entryPrompt.SetActive(false);
@@ -220,6 +232,7 @@ namespace Tidebound
             Follow(Time.deltaTime);
             Pose();
             ShowHealth();
+            ShowSonar();
         }
 
         // ---------------------------------------------------------------- İskele
@@ -341,7 +354,10 @@ namespace Tidebound
             DiveFish.DiverSpeed = 0f;
             DiveFish.Night = 0f;
             SetHeadlight(true);
+            FitHeadlight();
             harpoon.Clear();
+            harpoon.Reload = Harpoon.BaseReload;
+            DiveFish.Stealth = 1f;
             controls.SetActive(true);
             bubbleIn = 2f;
             snow.Clear();
@@ -412,7 +428,8 @@ namespace Tidebound
 
             // İleri-geri bakılan yöne (yukarı-aşağı dahil), yanlar yataydır.
             Vector3 along = look.Rotation * new Vector3(0f, 0f, want.z) + Quaternion.Euler(0f, look.Yaw, 0f) * new Vector3(want.x, 0f, 0f);
-            Vector3 goal = Vector3.ClampMagnitude(along, 1f) * driveSpeed + Vector3.up * (want.y * driveSpeed * 0.65f);
+            float fastest = driveSpeed * shop.SubSpeed;
+            Vector3 goal = Vector3.ClampMagnitude(along, 1f) * fastest + Vector3.up * (want.y * fastest * 0.65f);
             // Denizaltı ağırdır: yavaş hızlanır, süzülerek durur.
             float response = goal.sqrMagnitude > 0.01f ? 2.6f : 2.4f;
             velocity = Vector3.Lerp(velocity, goal, 1f - Mathf.Exp(-response * deltaTime));
@@ -513,7 +530,7 @@ namespace Tidebound
             float sideways = Vector3.Dot(velocity, Quaternion.Euler(0f, yaw, 0f) * Vector3.right);
             craft.rotation = Quaternion.Euler(pitch, yaw, -sideways * 1.8f);
 
-            float drive = Mathf.Clamp01(speed / driveSpeed);
+            float drive = Mathf.Clamp01(speed / (driveSpeed * shop.SubSpeed));
             spin = Mathf.Repeat(spin + Mathf.Lerp(90f, 900f, drive) * deltaTime, 360f);
             propeller.localRotation = Quaternion.Euler(0f, 0f, spin);
 
@@ -522,6 +539,40 @@ namespace Tidebound
             bubbleIn = 1.2f;
             bubbles.transform.position = propeller.position - craft.forward * 0.3f;
             bubbles.Emit(2 + Mathf.RoundToInt(drive * 3f));
+        }
+
+        // Far yükseltmesi: daha uzağa, daha geniş.
+        private void FitHeadlight()
+        {
+            headlight.range = baseRange * shop.LampReach;
+            headlight.spotAngle = baseAngle + shop.LampWiden;
+            headlight.innerSpotAngle = baseInner + shop.LampWiden * 0.5f;
+            headlight.intensity = basePower * shop.LampStrength;
+        }
+
+        // Sonar: aranan en yakın balığın yönünü (bakışa göre) ve uzaklığını gösterir. Fener balığı gibi saklananları göstermez.
+        private void ShowSonar()
+        {
+            DiveFish pick = null;
+            float best = float.MaxValue;
+            if (shop.HasSonar && !journal.IsOpen)
+                foreach (DiveFish fish in DiveFish.All)
+                {
+                    if (fish.Species < 0 || fish.Hidden || fish.Lurker) continue;
+                    if (journal.IsDiscovered(fish.Species) && !orders.Wants(fish.Species)) continue;
+                    float away = (fish.transform.position - craft.position).sqrMagnitude;
+                    if (away >= best) continue;
+                    best = away;
+                    pick = fish;
+                }
+
+            sonar.SetActive(pick != null);
+            if (pick == null) return;
+            Vector3 to = pick.transform.position - craft.position;
+            float bearing = Mathf.DeltaAngle(look.Yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+            sonarArrow.localRotation = Quaternion.Euler(0f, 0f, -bearing);
+            string height = to.y > 6f ? "above" : to.y < -6f ? "below" : "level";
+            sonarText.text = $"SONAR  {Mathf.RoundToInt(to.magnitude)} m  {height}";
         }
 
         private void SetHeadlight(bool on)
@@ -571,7 +622,7 @@ namespace Tidebound
             bubbles.Emit(10);
             DiveFish.Alarm(at, fish);
 
-            if (!fish.Damage(1))
+            if (!fish.Damage(shop.SubDamage))
             {
                 barFish = fish;
                 barUntil = Time.time + 3f;
@@ -657,7 +708,8 @@ namespace Tidebound
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = Mathf.Lerp(Mathf.Lerp(0.019f, 0.025f, middle), 0.026f, bottom) + (lit ? 0f : 0.009f);
+            RenderSettings.fogDensity = Mathf.Lerp(Mathf.Lerp(0.019f, 0.025f, middle), 0.026f, bottom);
+            RenderSettings.fogDensity = lit ? RenderSettings.fogDensity * shop.LampClear : RenderSettings.fogDensity + 0.009f;
             RenderSettings.fogColor = water;
             view.backgroundColor = water;
             // Far kapalıyken çevre belirgin biçimde kararır.

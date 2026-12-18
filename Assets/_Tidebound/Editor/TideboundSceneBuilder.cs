@@ -191,23 +191,33 @@ namespace Tidebound.EditorTools
             for (int i = (int)UpgradeId.ShipHull; i <= (int)UpgradeId.ShipFunnel; i++)
                 Set(pads[i].GetComponent<UpgradePad>(), "gate", shipyard);
             Aquarium aquarium = BuildAquarium(player, playerPocket);
+            // Günlük akvaryumdan önce kurulur; derin sayfaların kilidi ona bakar.
+            Set(journal, "aquarium", aquarium);
             GuideArrow arrow = BuildArrow(player.transform);
             BuildLife(player.transform);
             BuildNight(systems, player.transform);
             DiveZone dive = BuildDive(player, aquarium);
             SubZone deep = BuildSubmarine(player, aquarium);
             BuildOrders(aquarium, player, dive, deep);
+            DiveShop shop = BuildShop(aquarium, player, dive, deep);
+            BuildSettings();
+            BuildFinale(aquarium, player);
+            QuickUpgrade quick = BuildQuickUpgrade(aquarium, player);
+            BuildSpotlight(aquarium, player);
             // Döngü gece ışıklarıyla birlikte kurulur.
             Set(squidBay.Waters, "cycle", cycle);
             BuildSoundscape(sounds.gameObject, player.transform);
 
             var progression = systems.AddComponent<HarborProgression>();
+            BuildPlatformLink(systems);
             var save = systems.AddComponent<HarborSave>();
             Set(save, "harbor", harbor);
             Set(save, "progression", progression);
             Set(save, "journal", journal);
             Set(save, "aquarium", aquarium);
             Set(save, "cycle", cycle);
+            Set(save, "shop", shop);
+            Set(save, "quick", quick);
             Set(progression, "harbor", harbor);
             Set(progression, "hud", hud);
             Set(progression, "cameraRig", cameraRig);

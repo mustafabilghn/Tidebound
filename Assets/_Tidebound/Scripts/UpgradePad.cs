@@ -19,6 +19,8 @@ namespace Tidebound
         [SerializeField] private HarborPlayer player;
         [SerializeField] private HarborEffects effects;
         [SerializeField] private UpgradeId upgrade;
+        [Tooltip("Yeni nokta haber verilirken yazılan ad.")]
+        [SerializeField] private string title;
         [Tooltip("Boş değilse nokta, bu iskele bitmeden görünmez (Levrek Koyu yükseltmeleri).")]
         [SerializeField] private PierExpansion gate;
         [SerializeField, Min(0.3f)] private float radius = 0.9f;
@@ -36,6 +38,11 @@ namespace Tidebound
         private float pop;
         // Nokta oyuncunun altında belirirse, önce üstünden çıkması gerekir; art arda istemeden alım olmaz.
         private bool armed;
+
+        /// <summary>Nokta şu an görünür ve satışta.</summary>
+        public bool Offering => visual.gameObject.activeInHierarchy;
+        public UpgradeId Upgrade => upgrade;
+        public string Title => title;
 
         private void Start()
         {

@@ -42,6 +42,7 @@ namespace Tidebound
         private AudioClip coinClip;
         private AudioClip purchaseClip;
         private AudioClip goalClip;
+        private AudioClip fanfareClip;
         private AudioClip hornClip;
         private AudioClip tootClip;
         private AudioClip[] voiceClips;
@@ -52,6 +53,10 @@ namespace Tidebound
         private float nextVoice;
 
         public float Volume => volume;
+        /// <summary>Eylem ve ödül seslerinin yüksekliği (ayarlardaki Effects ile).</summary>
+        public float Effects => volume * GameSettings.Effects;
+        /// <summary>Ortam seslerinin yüksekliği: dalga, martı, kuş, çan, tekne motoru, çeşme, derin deniz (Ambience ile).</summary>
+        public float Atmosphere => volume * GameSettings.Ambience;
         /// <summary>Yükseltme ve görev sesleri duyulsun diye ortam sesleri kısa süre kısılır.</summary>
         public float Ambient { get; private set; } = 1f;
 
@@ -70,6 +75,8 @@ namespace Tidebound
         public void PlayCatch() => Play(catchClip, SoundMix.Catch * Home);
         public void PlayTransfer(int index) => Play(transferClip, SoundMix.Transfer * Home);
         public void PlayCoins() => Play(coinClip, SoundMix.Coins);
+        /// <summary>Final kutlamasının kısa borusu.</summary>
+        public void PlayFanfare() => Play(fanfareClip, SoundMix.Purchase);
 
         /// <summary>Tersanede yerine oturan parçanın tak sesi; art arda gelenler seyreltilir.</summary>
         public void PlayKnock(Vector3 at, float pitch)
@@ -77,7 +84,7 @@ namespace Tidebound
             if (knockClip == null || !Ready(ref nextKnock, SoundMix.KnockGap)) return;
             hammer.pitch = pitch * Random.Range(0.94f, 1.06f);
             hammer.panStereo = Pan(at);
-            hammer.PlayOneShot(knockClip, volume * SoundMix.Knock * Mathf.Max(SoundMix.KnockFloor, Nearness(at)));
+            hammer.PlayOneShot(knockClip, Effects * SoundMix.Knock * Mathf.Max(SoundMix.KnockFloor, Nearness(at)));
         }
 
         /// <summary>Hazine kazılırken kürek toprağa girer; adada da duyulur.</summary>
@@ -143,10 +150,12 @@ namespace Tidebound
 
         /// <param name="floor">Çok uzakta bile duyulan en küçük oran.</param>
         /// <param name="anywhere">Evin sesleri kısılsa bile (ufuk adasında) duyulur; adadaki işlerin sesleri için.</param>
-        public void PlayAt(AudioClip clip, Vector3 position, float level, float pitch = 1f, float floor = 0f, bool anywhere = false)
+        /// <param name="ambient">Ortam sesi: ayarlardaki Ambience ile kısılır.</param>
+        public void PlayAt(AudioClip clip, Vector3 position, float level, float pitch = 1f, float floor = 0f, bool anywhere = false,
+            bool ambient = false)
         {
             if (clip == null || world == null) return;
-            float loudness = level * volume * Mathf.Max(floor, Nearness(position)) * Ambient * (anywhere ? 1f : Surface * Home);
+            float loudness = level * (ambient ? Atmosphere : Effects) * Mathf.Max(floor, Nearness(position)) * Ambient * (anywhere ? 1f : Surface * Home);
             if (loudness < 0.003f) return;
 
             AudioSource voice = world[next];
@@ -195,6 +204,7 @@ namespace Tidebound
             coinClip = Tones("Coins", new[] { 988f, 1319f, 1568f }, 0.08f, 0.5f);
             purchaseClip = Tones("Purchase", new[] { 523f, 659f, 784f, 1047f }, 0.11f, 0.55f);
             goalClip = Tones("Goal", new[] { 659f, 880f }, 0.13f, 0.45f);
+            fanfareClip = Tones("Fanfare", new[] { 523f, 523f, 523f, 659f, 784f, 659f, 784f, 1047f }, 0.16f, 0.55f);
             hornClip = SoundSynth.ShipHorn();
             tootClip = SoundSynth.Toot();
             voiceClips = new[] { SoundSynth.Voice(0), SoundSynth.Voice(1), SoundSynth.Voice(2), SoundSynth.Voice(3) };
@@ -218,7 +228,7 @@ namespace Tidebound
         private void Play(AudioClip clip, float level)
         {
             // Su altında para, satın alma ve görev sesleri de susar: orada yalnız su sesleri vardır.
-            if (clip != null) source.PlayOneShot(clip, volume * level * Surface);
+            if (clip != null) source.PlayOneShot(clip, Effects * level * Surface);
         }
 
         private static AudioClip Tones(string name, float[] notes, float noteSeconds, float level)

@@ -344,6 +344,14 @@ namespace Tidebound
         [Tooltip("Dive Missions ödülü, tablosunda ödülü 0 olan türler için yedek: istenen balık başına sabit altın.")]
         [Min(0)] public int missionFishReward = 4000;
         [Min(0)] public int missionDeepFishReward = 25000;
+        [Tooltip("Görev ödülü, akvaryumun bu kadar dakikada kazandığı bilet gelirinin altına düşmez (balık ödülleri azsa bu verilir).")]
+        [Min(0f)] public float missionRewardFloorMinutes = 0.5f;
+        [Tooltip("Ödüllü reklam düğmeleri görünür. CrazyGames Basic Launch sürümünde reklam yoktur: kapatıp sahneyi yeniden kurun.")]
+        public bool adsEnabled = true;
+        [Tooltip("Reklamla bedelsiz alımlar arasındaki bekleme (sn, oyun süresi).")]
+        [Min(0f)] public float skipAdCooldownSeconds = 600f;
+        [Tooltip("Yeni oyunda ilk bedelsiz alım teklifine kadar geçen süre (sn).")]
+        [Min(0f)] public float skipAdFirstSeconds = 180f;
         [Tooltip("Dive Missions ödülü, SpeciesId sırasıyla: istenen o türden her balık için altın (zor tür daha çok öder). 0 ise yukarıdaki yedek değer. Ev suları türleri siparişe girmez.")]
         public int[] missionSpeciesReward =
         {
@@ -371,9 +379,16 @@ namespace Tidebound
         [Tooltip("Denizaltı tek seferde satın alınır; iskele, gövde, kubbe ve motor ardından sırayla kurulur.")]
         [Min(0)] public int submarinePrice = 500000;
         [Tooltip("Deniz feneri: kademe kademe fiyatlar (lamba, mercek, büyük fener). Night Waters açılınca satışa çıkar.")]
-        public int[] lighthousePrices = { 400000, 250000, 600000 };
+        public int[] lighthousePrices = { 400000, 550000, 1200000 };
         [Tooltip("O kademede ziyaretçi ve gelirin toplam artış oranı (0,2 = %20 fazla).")]
         public float[] lighthouseBonus = { 0.2f, 0.4f, 0.7f };
+
+        [Header("Dalış dükkânı: dalıcının ve denizaltının yükseltmeleri (seviye seviye)")]
+        public int[] diverUpgradePrices = { 10000, 30000, 80000 };
+        public int[] subUpgradePrices = { 50000, 150000, 350000 };
+        [Min(0)] public int sonarPrice = 150000;
+        [Tooltip("Görev ödülünü reklamla iki alış arasında geçmesi gereken oyun süresi (saniye).")]
+        [Min(0f)] public float missionAdCooldownSeconds = 300f;
 
         [Header("Ufuk")]
         [Tooltip("Levrek Koyu açıldıktan en az bu kadar sonra (ve ilk levrek parası toplanınca) uzaktaki ada gösterilir.")]

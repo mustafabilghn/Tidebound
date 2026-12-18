@@ -94,7 +94,7 @@ namespace Tidebound
             Vector3 away = listener.position - centre;
             away.y = 0f;
             float near = Mathf.InverseLerp(SilentRange, FullRange, away.magnitude);
-            voice.volume = SoundMix.Fountain * sounds.Volume * sounds.Ambient * sounds.Surface * loudness * strength * near * near;
+            voice.volume = SoundMix.Fountain * sounds.Atmosphere * sounds.Ambient * sounds.Surface * loudness * strength * near * near;
             voice.panStereo = sounds.Pan(centre) * 0.6f;
         }
 

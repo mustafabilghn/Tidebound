@@ -74,6 +74,8 @@ namespace Tidebound
         [SerializeField] private float cameraPitch = 10f;
         [Header("Zıpkın")]
         [SerializeField] private Harpoon harpoon;
+        [Tooltip("Zıpkının gücü, dolumu, yüzme hızı ve sessizlik buradan okunur.")]
+        [SerializeField] private DiveShop shop;
         [Tooltip("Dalış sürerken köşede duran kısa kontrol listesi.")]
         [SerializeField] private GameObject controls;
         [Tooltip("Ekranın ortasındaki nişan noktası.")]
@@ -234,7 +236,7 @@ namespace Tidebound
         private void Kick(float deltaTime)
         {
             float swimming = Mathf.Clamp01((tilt - 20f) / 50f);
-            kickEffort = Mathf.MoveTowards(kickEffort, Mathf.Clamp01(velocity.magnitude / swimSpeed), 1.6f * deltaTime);
+            kickEffort = Mathf.MoveTowards(kickEffort, Mathf.Clamp01(velocity.magnitude / (swimSpeed * shop.DiverSpeed)), 1.6f * deltaTime);
             kickPhase = Mathf.Repeat(kickPhase + deltaTime * Mathf.PI * 2f * Mathf.Lerp(0.45f, 1.25f, kickEffort), Mathf.PI * 2f);
             float swing = Mathf.Lerp(5f, 16f, kickEffort);
             Leg(thighRight, shinRight, footRight, toesRight, kickPhase, swing, swimming);
@@ -375,6 +377,8 @@ namespace Tidebound
             SurfaceBar(0f);
             shots = 0;
             harpoon.Clear();
+            harpoon.Reload = shop.DiverReload;
+            DiveFish.Stealth = shop.DiverSpook;
             controls.SetActive(true);
             bubbleIn = ReadyBubbles;
             plankton.Clear();
@@ -401,6 +405,7 @@ namespace Tidebound
             underwater = false;
             zone.gameObject.SetActive(false);
             DiveFish.Diver = null;
+            DiveFish.Stealth = 1f;
             DiveFish.SetBasin(Vector3.zero, 0f);
             diveSound.Active = false;
             look.End();
@@ -441,7 +446,8 @@ namespace Tidebound
             // İleri-geri bakılan yöne (yukarı-aşağı dahil), yanlar yataydır.
             Quaternion heading = Quaternion.Euler(0f, look.Yaw, 0f);
             Vector3 along = look.Rotation * new Vector3(0f, 0f, want.z) + heading * new Vector3(want.x, 0f, 0f);
-            Vector3 goal = Vector3.ClampMagnitude(along, 1f) * swimSpeed + Vector3.up * (want.y * swimSpeed * 0.7f);
+            float fastest = swimSpeed * shop.DiverSpeed;
+            Vector3 goal = Vector3.ClampMagnitude(along, 1f) * fastest + Vector3.up * (want.y * fastest * 0.7f);
             // Su yumuşak karşılık verir: hızlanma ve durma ağırdır.
             float response = goal.sqrMagnitude > 0.01f ? 3.6f : 2.2f;
             velocity = Vector3.Lerp(velocity, goal, 1f - Mathf.Exp(-response * deltaTime));
@@ -551,7 +557,7 @@ namespace Tidebound
             bubbles.Emit(10);
             DiveFish.Alarm(at, fish);
 
-            if (!fish.Damage(1))
+            if (!fish.Damage(shop.DiverDamage))
             {
                 // Hâlâ ayakta: canı kısa süre üstünde görünür, balık daha da ürker.
                 barFish = fish;

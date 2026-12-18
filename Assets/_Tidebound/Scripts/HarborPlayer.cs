@@ -83,7 +83,7 @@ namespace Tidebound
             rise = lift;
             transform.position = after;
 
-            float speed = (after - before).magnitude / deltaTime / walkSpeed;
+            float speed = (after - before).magnitude / Mathf.Max(deltaTime, 0.0001f) / walkSpeed;
             IsMoving = input.sqrMagnitude > 0.01f;
             animator.SetFloat(SpeedId, Mathf.Clamp01(speed), 0.05f, deltaTime);
             // Adımlar hıza uysun: yavaşken ayaklar kaymaz.

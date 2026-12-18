@@ -95,12 +95,15 @@ namespace Tidebound
         private float retarget;
         private bool placed;
         private float hiddenUntil;
-        private int life;
+        private float life;
         private float hurt;
         private float litFor;
         private float pause;
         private float alarm;
         private Vector3 alarmFrom;
+
+        /// <summary>Balıkların dalıcıyı fark etme mesafesinin çarpanı ("Silent Diver"); denizaltıda 1.</summary>
+        public static float Stealth = 1f;
 
         public int Species => species;
         public float HitRadius => hitRadius;
@@ -111,14 +114,14 @@ namespace Tidebound
         public bool Lurker => lurker;
         public bool Hidden => hiddenUntil > Time.time || nightOnly && Night < 0.45f;
         /// <summary>Kalan can, 0 ile 1 arası.</summary>
-        public float HealthFraction => life / (float)health;
+        public float HealthFraction => life / health;
 
         /// <summary>Zıpkın değdi: can azalır ve balık bir süre çok daha ürkek kaçar. Can bitince true döner.</summary>
-        public bool Damage(int amount)
+        public bool Damage(float amount)
         {
-            life = Mathf.Max(0, life - amount);
+            life = Mathf.Max(0f, life - amount);
             hurt = 5f;
-            return life <= 0;
+            return life <= 0.001f;
         }
 
         /// <summary>Zıpkın değdi: balık gizlenir ve <paramref name="seconds"/> sonra başka yerde döner.</summary>
@@ -182,7 +185,7 @@ namespace Tidebound
             float distance = Diver != null ? (position - Diver.position).magnitude : float.MaxValue;
             float noise = Mathf.Clamp01((DiverSpeed - 0.8f) / 2.4f);
             alarm = Mathf.Max(0f, alarm - deltaTime);
-            float scareAt = fleeRadius * Mathf.Lerp(0.5f, 1f, noise) * (hurt > 0f ? 1.8f : 1f);
+            float scareAt = fleeRadius * Stealth * Mathf.Lerp(0.5f, 1f, noise) * (hurt > 0f ? 1.8f : 1f);
             if (hurt > 0f && fleeRadius > 0f) scareAt = Mathf.Max(scareAt, HurtFlee);
             if (alarm > 0f || distance < scareAt)
             {
@@ -316,7 +319,7 @@ namespace Tidebound
                 float distance = offset.magnitude;
                 // Sessiz ve yavaş yaklaşan balığı geç ürkütür; hızlı gelen uzaktan fark edilir.
                 float noise = Mathf.Clamp01((DiverSpeed - 0.8f) / 2.4f);
-                float scare = fleeRadius * Mathf.Lerp(0.5f, 1f, noise) * (hurt > 0f ? 1.5f : 1f);
+                float scare = fleeRadius * Stealth * Mathf.Lerp(0.5f, 1f, noise) * (hurt > 0f ? 1.5f : 1f);
                 if (lurker)
                 {
                     // Karanlıkta hiç ürkmez; far tutulunca bir an donakalır, sonra kaçar.

@@ -422,13 +422,15 @@ namespace Tidebound
         /// <summary>Müşteri satın aldığı balıkların parasını bırakır.</summary>
         public void LeavePayment(FishKind kind, int gold) => money[(int)kind] += Mathf.Max(0, gold);
 
-        public int CollectMoney(FishKind kind)
+        /// <param name="most">En çok bu kadarı alınır (altın tepesi parça parça toplanır).</param>
+        public int CollectMoney(FishKind kind, int most = int.MaxValue)
         {
-            int gold = money[(int)kind];
+            int gold = Mathf.Min(money[(int)kind], most);
             if (gold <= 0) return 0;
-            money[(int)kind] = 0;
+            money[(int)kind] -= gold;
             Gold += gold;
-            collected[(int)kind]++;
+            // Toplama sayısı yığın bitince artar.
+            if (money[(int)kind] == 0) collected[(int)kind]++;
             return gold;
         }
 
@@ -554,6 +556,16 @@ namespace Tidebound
                 case UpgradeId.ShipFunnel: return "Steamer Funnel";
                 default: return "Terrace Lights";
             }
+        }
+
+        /// <summary>Sıradaki yükseltmeyi bedelsiz verir (ödüllü reklam). Sırada olmayan verilmez.</summary>
+        public bool TryGrant(UpgradeId id)
+        {
+            if (NextUpgrade != id) return false;
+
+            owned[(int)id] = true;
+            Purchased?.Invoke(id);
+            return true;
         }
 
         public bool TryPurchase(UpgradeId id)

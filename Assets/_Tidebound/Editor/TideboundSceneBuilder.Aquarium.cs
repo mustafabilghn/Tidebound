@@ -352,13 +352,15 @@ namespace Tidebound.EditorTools
                 (0, "props0", 4f, 3.2f, new Vector3(0f, 2f, -10f), 1.8f),
                 (1, "shell1", 6f, 2.4f, new Vector3(-21f, 3f, -4f), 1.7f),
                 (1, "props1", 4f, 0.5f, new Vector3(-21f, 3f, -4f), 1.6f),
-                (2, "shell2", 5f, 2.6f, new Vector3(0f, 1f, -19f), 2.4f),
-                (2, "props2", 4f, 2.6f, new Vector3(0f, 1f, -19f), 2.3f),
-                (3, "shell3", 6f, 2.6f, new Vector3(21f, 3f, -4f), 1.8f),
-                (3, "props3", 4f, 1.2f, new Vector3(21f, 3f, -4f), 1.6f),
-                (4, "shell4", 6f, 4.2f, new Vector3(0f, 6f, 10f), 2.2f),
-                (4, "props4", 4f, 1.4f, new Vector3(0f, 8f, 12f), 1.9f),
-                (4, "s5", 4f, 2.4f, new Vector3(0f, 7f, 12f), 1.5f)
+                (2, "shell2", 5f, 2.0f, new Vector3(-22f, 1f, -10f), 1.6f),
+                (2, "props2", 4f, 2.0f, new Vector3(-22f, 1f, -10f), 1.5f),
+                (3, "shell3", 5f, 2.0f, new Vector3(22f, 1f, -10f), 1.6f),
+                (3, "props3", 4f, 2.0f, new Vector3(22f, 1f, -10f), 1.5f),
+                (4, "shell4", 6f, 2.6f, new Vector3(21f, 3f, -4f), 1.8f),
+                (4, "props4", 4f, 1.2f, new Vector3(21f, 3f, -4f), 1.6f),
+                (5, "shell5", 6f, 4.2f, new Vector3(0f, 6f, 10f), 2.2f),
+                (5, "props5", 4f, 1.4f, new Vector3(0f, 8f, 12f), 1.9f),
+                (5, "s5", 4f, 2.4f, new Vector3(0f, 7f, 12f), 1.5f)
             };
             foreach (var step in plan) ends[step.group] = art.EndsOf(step.group);
             Piece("island", "Susler", island);
@@ -389,9 +391,8 @@ namespace Tidebound.EditorTools
                 Sign(tanks[spot], text, origin + AquariumArt.OnRay(u, v, plane));
 
             // ---- Bilet parası: kapının önünde birikir; oyuncu yürüyerek toplar.
-            Transform ticketPocket = Empty("BiletCebi", hall).transform;
             Vector3 ticketAt = HallAt(-7.5f, AquariumPadY, -19.6f);
-            MoneyPile tickets = BuildMoney("BiletParasi", FishKind.Tickets, ticketAt, player, playerPocket, ticketPocket);
+            GoldHeap tickets = BuildGoldHeap("BiletParasi", FishKind.Tickets, ticketAt, player, playerPocket);
 
             // ---- Satın alma noktaları: tank başına bir, sonra salon, dalış, denizaltı.
             float stairFoot = -1f;
@@ -521,7 +522,7 @@ namespace Tidebound.EditorTools
 
             var visitors = hall.gameObject.AddComponent<AquariumVisitors>();
             Set(visitors, "effects", effects);
-            Set(visitors, "pile", tickets.transform);
+            Set(visitors, "pile", tickets.transform.Find("Tepe"));
             Set(visitors, "bodies", visitorBodies);
             Set(visitors, "animators", visitorAnimators);
             Set(visitors, "walkArea", walkArea);
@@ -921,10 +922,10 @@ namespace Tidebound.EditorTools
             title.textWrappingMode = TextWrappingModes.Normal;
             title.lineSpacing = -12f;
             HarborUi.Fit(title, 22f);
-            var hint = ui.Text("Etki", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -9f), new Vector2(310f, 34f), "Aquarium", 28f,
+            var hint = ui.Text("Etki", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -8f), new Vector2(310f, 40f), "Aquarium", 34f,
                 HarborHud.FishColor);
             HarborUi.Fit(hint, 18f);
-            var price = ui.Text("Fiyat", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -50f), new Vector2(310f, 44f), "0 Gold", 36f,
+            var price = ui.Text("Fiyat", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -51f), new Vector2(310f, 44f), "0 Gold", 36f,
                 HarborHud.GoldColor);
             HarborUi.Fit(price, 22f);
             Sprite square = HarborAssets.Icon("ui_square", 8, _ => Color.white);

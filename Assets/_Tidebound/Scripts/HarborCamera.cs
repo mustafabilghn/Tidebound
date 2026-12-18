@@ -30,6 +30,7 @@ namespace Tidebound
         private Vector3 peekPoint;
         private float peekZoom = 1f;
         private float peekLeft;
+        private float peekEase;
         // Akvaryumun içinde kamera alçalır, düz kuzeye bakar ve oyuncuyu izler: karşıdaki büyük tank görünür.
         private float hallBlend;
         private float hallVelocity;
@@ -73,9 +74,13 @@ namespace Tidebound
             Snap();
         }
 
+        /// <summary>Kamera başka bir yeri gösteriyor ya da başkasının elinde.</summary>
+        public bool Busy => controlled || peekLeft > 0f;
+
         /// <summary>Bir süreliğine başka bir yeri gösterir, sonra oyuncuya döner.</summary>
-        public void Peek(Vector3 point, float seconds, float zoomOut = 1f)
+        public void Peek(Vector3 point, float seconds, float zoomOut = 1f, float ease = 0.55f)
         {
+            peekEase = ease;
             peekPoint = point;
             peekLeft = seconds;
             peekZoom = zoomOut;
@@ -97,11 +102,12 @@ namespace Tidebound
 
         private void LateUpdate()
         {
-            if (controlled) return;
+            // Oyun duraklatılmışken SmoothDamp sıfır süreyle bozulur.
+            if (controlled || Time.deltaTime <= 0f) return;
             bool peeking = peekLeft > 0f;
             if (peeking) peekLeft -= Time.deltaTime;
 
-            float smoothing = peeking ? 0.55f : smoothTime;
+            float smoothing = peeking ? peekEase : smoothTime;
             focus = Vector3.SmoothDamp(focus, peeking ? peekPoint : RestingFocus(), ref focusVelocity, smoothing);
             zoom = Mathf.SmoothDamp(zoom, peeking ? peekZoom : 1f, ref zoomVelocity, 0.55f);
             float before = hallBlend;

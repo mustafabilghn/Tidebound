@@ -30,13 +30,19 @@ namespace Tidebound
         /// <summary>Akvaryumun satın alınanları: "Hall", "Tank1".."Tank4", "Fish:Sardine"...</summary>
         public List<string> aquarium = new List<string>();
         public List<string> orders = new List<string>();
+        /// <summary>Dalış dükkânındaki seviyeler (<see cref="DiveUpgrade"/> sırasıyla).</summary>
+        public int[] diveShop = new int[0];
+        /// <summary>Görevi reklamla yeniden alabilmeye kalan oyun süresi (saniye).</summary>
+        public float missionAdWait;
+        /// <summary>Reklamla bedelsiz alıma kalan bekleme (sn).</summary>
+        public float skipAdWait;
         public int[] journalMisses = new int[0];
         public bool horizonShown;
         public float dayTime;
     }
 
     /// <summary>
-    /// Oyunu kendiliğinden saklar ve açılışta geri yükler (PlayerPrefs; WebGL'de tarayıcıda kalır). Her satın almada,
+    /// Oyunu kendiliğinden saklar ve açılışta geri yükler (PlayerPrefs; sitede <see cref="Platform"/> kaydı). Her satın almada,
     /// birkaç saniyede bir ve oyun arka plana geçince ya da kapanınca yazar. Konuklar, yoldaki tekneler, tuzakların
     /// doluluğu ve oyuncunun yeri saklanmaz; bunlar baştan başlar.
     /// </summary>
@@ -54,10 +60,14 @@ namespace Tidebound
         [SerializeField] private HarborJournal journal;
         [SerializeField] private Aquarium aquarium;
         [SerializeField] private DayNightCycle cycle;
+        [SerializeField] private DiveShop shop;
+        [SerializeField] private QuickUpgrade quick;
 
         private float timer;
         // Yükleme bitmeden yazılmaz; yoksa boş oyun kaydın üstüne yazılırdı.
         private bool ready;
+        // Site henüz hazır değil; hazır olunca yüklenecek.
+        private bool waiting;
 
         /// <summary>Editörde bir deneme başlangıcı seçiliyken gerçek kayıt ne okunur ne de değiştirilir.</summary>
         private static bool Disabled
@@ -72,29 +82,40 @@ namespace Tidebound
             }
         }
 
-        public static bool HasSave => !Disabled && PlayerPrefs.HasKey(Key);
+        public static bool HasSave => !Disabled && (PlayerPrefs.HasKey(Key) ||
+                                                    Platform.Current is { Ready: true } site && !string.IsNullOrEmpty(site.Load(Key)));
 
         private void OnEnable()
         {
             harbor.Purchased += OnPurchased;
             aquarium.Changed += SaveNow;
+            shop.Changed += SaveNow;
         }
 
         private void OnDisable()
         {
             harbor.Purchased -= OnPurchased;
             aquarium.Changed -= SaveNow;
+            shop.Changed -= SaveNow;
         }
 
         private void SaveNow() => Save();
 
         private void Start()
         {
-            if (!Disabled) ready = Load();
+            if (Disabled) return;
+            waiting = Platform.Current is { Ready: false };
+            if (!waiting) ready = Load();
         }
 
         private void Update()
         {
+            if (waiting && Platform.Current.Ready)
+            {
+                waiting = false;
+                ready = Load();
+            }
+
             timer += Time.unscaledDeltaTime;
             if (timer >= AutoSeconds) Save();
         }
@@ -128,14 +149,21 @@ namespace Tidebound
             harbor.WriteTo(data);
             journal.WriteTo(data);
             aquarium.WriteTo(data);
-            PlayerPrefs.SetString(Key, JsonUtility.ToJson(data));
-            PlayerPrefs.Save();
+            shop.WriteTo(data);
+            quick.WriteTo(data);
+            string json = JsonUtility.ToJson(data);
+            if (Platform.Current != null) Platform.Current.Store(Key, json);
+            else
+            {
+                PlayerPrefs.SetString(Key, json);
+                PlayerPrefs.Save();
+            }
         }
 
         /// <returns>Üzerine yazılabilir mi: kayıt yoksa ya da yüklendiyse true.</returns>
         private bool Load()
         {
-            string json = PlayerPrefs.GetString(Key, string.Empty);
+            string json = Platform.Current != null ? Platform.Current.Load(Key) : PlayerPrefs.GetString(Key, string.Empty);
             if (string.IsNullOrEmpty(json)) return true;
 
             SaveData data = null;
@@ -163,6 +191,8 @@ namespace Tidebound
             if (data.horizonShown) progression.RestoreHorizon();
             journal.Restore(data);
             aquarium.Restore(data);
+            shop.Restore(data);
+            quick.Restore(data);
             cycle.Show(data.dayTime);
             return true;
         }

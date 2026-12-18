@@ -171,7 +171,7 @@ namespace Tidebound.EditorTools
 
             foreach (float sx in new[] { -1f, 1f })
             {
-                int wing = sx < 0f ? 1 : 3;
+                int wing = sx < 0f ? 1 : 4;
                 // Ön duvarın üstünde fenerler ve kapıya uzanan ampul dizisi.
                 Into(0);
                 foreach (float x in new[] { 6.5f, 14.4f, 22f, 29.5f }) Lantern(new Vector3(sx * x, f + 2.0f, -17.6f), f + 0.03f);
@@ -186,7 +186,7 @@ namespace Tidebound.EditorTools
                 Lantern(new Vector3(sx * 14.55f, fl + 3.08f, 13f), fl + 1.72f, 2.6f);
                 Lights(new Vector3(sx * 29f, fl + 6.6f, -3.4f), new Vector3(sx * 29f, fl + 6.6f, 14.8f), 0.9f);
                 // Teras korkuluğu.
-                Into(4);
+                Into(5);
                 Lantern(new Vector3(sx * 24f, fl + 8.9f, 14.0f), fl + 7.52f, 2.6f);
             }
 

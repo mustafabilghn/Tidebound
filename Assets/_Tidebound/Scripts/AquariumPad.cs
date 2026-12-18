@@ -40,6 +40,11 @@ namespace Tidebound
         private int shownItem = -2;
         private int shownHave = -1;
 
+        /// <summary>Noktada şu an görünen satışın numarası; yoksa -1.</summary>
+        public int Item => visual.gameObject.activeInHierarchy ? shownItem : -1;
+        public int Pad => pad;
+        public string Title => titleText.text;
+
         private void Start()
         {
             holdFill.fillAmount = 0f;
