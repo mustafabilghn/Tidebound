@@ -241,12 +241,100 @@ nesnesinin `Day Night Cycle` bileşenindedir; `Start At` ile döngünün istenen
 Gece fenerler, pencere, ampul dizileri, tekne lambaları ve şamandıralar yanar; ateş böcekleri ve
 cırcır böcekleri çıkar. Işık lekeleri `Shaders/Glow.shader` ile çizilir; gerçek ışık yalnızca oyuncudadır.
 
+## Akvaryum parası ve görevler
+
+Ziyaretçilerin bilet parası kapının yanında tepe olarak birikir (`Scripts/GoldHeap.cs`): altın arttıkça tepe büyür,
+oyuncu yanına gelince paralar sepete yağar ve büyük tepeyi toplamak daha uzun sürer (en çok 4,5 sn). Tepe en fazla
+`aquariumPileMinutes` dakikalık gelir tutar. Toplarken tezgâhlardaki para sesi art arda çalar. İlk adadaki tezgâhların parasını kasiyerler topladığı için onlar aynı kaldı.
+
+Görev panosu (`Scripts/FishOrders.cs`) bütün dalış balıkları bulunana kadar yalnız kilit yazısını gösterir. Görev
+geçilemez ya da değiştirilemez; avlanmadan ödülü almak isteyen ödüllü reklam izler, ardından yeni görev asılır. Reklamla alım 5 dakikada birdir
+(`missionAdCooldownSeconds`; yalnız oyun süresi sayılır, kalan süre kayda yazılır); avlanarak bitirmek sınırsızdır. Reklam şimdilik
+yer tutucudur (`Scripts/RewardedAd.cs`). Ödül, istenen balıkların sabit ödüllerinin toplamıdır; akvaryumun yarım dakikalık
+bilet gelirinin altına düşmez (`missionRewardFloorMinutes`), böylece görev ileride de katkı olarak kalır. Denizaltı alındıktan ve derin denizde en az beş tür bulunduktan sonra her görev
+rastgele bir bölgeden gelir (dalış ya da denizaltı, bir görevde ikisi karışmaz); hangisi olduğu panoda ve pencerede yazar.
+
+## Akvaryumun kurulma sırası
+
+Salonla birlikte meydan ve sol kanat gelir; sonra sırayla Rock Pool avlusu, Coastal Pool avlusu, sağ kanat ve arka
+bölüm kurulur. İki havuz ayrı bölümdür: biri bitmeden öteki yapılmaz.
+
+## Dalış dükkânı (Dive Shop)
+
+Girişin sağında "Dive Shop" tabelalı tezgâh ve ekipman rafı durur (`Editor/GrandAquariumArt.cs`); akvaryum açılınca yanında bir
+halka belirir (`Scripts/DiveShop.cs`, `Editor/TideboundSceneBuilder.Shop.cs`). Halkasında **E** menüyü açar. Menüde solda dalgıcın ya
+da denizaltının resmi ve toplam seviyesi, sağda yükseltmeler vardır. Dalıcı ve denizaltı ayrı sekmelerdedir;
+denizaltı sekmesi denizaltı hazır olunca açılır. Fiyatlar `HarborConfig` içindedir.
+
+| Dalıcı (10k / 30k / 80k) | Seviye 0 → 3 |
+|---|---|
+| Harpoon Power | vuruş 1 → 1,5 → 2 → 3 |
+| Quick Reload | dolum 1,4 → 1,15 → 0,95 → 0,8 sn |
+| Flippers | yüzme hızı +%0 → 15 → 30 → 45 |
+| Silent Diver | balığın fark etme mesafesi %100 → 85 → 70 → 55 |
+
+| Denizaltı (50k / 150k / 350k) | Seviye 0 → 3 |
+|---|---|
+| Sub Harpoon | vuruş 1 → 1,5 → 2 → 3 |
+| Engine | 12 → 14 → 16 → 18 m/sn |
+| Headlight | menzil 38 → 46 → 55 → 65 m, daha geniş huzme, daha az sis |
+| Sonar (tek seviye, 150k) | yakalanmamış en yakın balığın yönü ve uzaklığı; saklanan fener balığını göstermez |
+
+## Yeni nokta gösterimi
+
+Yeni bir satın alma noktası belirince kamera ona 1,5 saniyelik bir bakış atar ve adını yazar (`Scripts/PadSpotlight.cs`;
+ana limandaki yükseltmeler ve akvaryum satışları). Oyun durmaz, kontrol oyuncuda kalır. Oyuncu noktanın dibindeyse
+yalnız ad yazılır. Kayıttan gelen noktalar gösterilmez.
+
 ## Deniz feneri
 
-Ufuk adasındaki fener başta sönüktür. Night Waters tankı açılınca dibinde satın alma noktası belirir; üç kademe
-sırayla alınır: Lighthouse Lamp (400k, ziyaretçi ve gelir +%20), Lighthouse Lens (250k, toplam +%40), Grand Beacon
-(600k, toplam +%70). Fiyatlar ve oranlar `Data/HarborConfig` içindedir (`lighthousePrices`, `lighthouseBonus`).
+Ufuk adasındaki fener başta sönüktür. Üç kademesi akvaryumun satış sırasındadır: sırası gelince fenerin sağında satın
+alma noktası belirir ve o alınmadan sıradaki satış açılmaz (aynı anda yalnız tek nokta görünür). Sağ kanatta sıra:
+Night Waters, Jellyfish Sanctum, Lighthouse Lamp, denizaltı, Lighthouse Lens, Midnight Waters, The Trench, Grand Beacon,
+Deep Sea Abyss. Kademeler: Lighthouse Lamp (400k, ziyaretçi ve gelir +%20), Lighthouse Lens (550k, toplam +%40), Grand Beacon
+(1,2M, toplam +%70). Fiyatlar ve oranlar `Data/HarborConfig` içindedir (`lighthousePrices`, `lighthouseBonus`).
 Işık `Scripts/LighthouseBeacon.cs` ile çizilir.
+
+## Reklamla hızlı alım
+
+Sol üstte dişlinin altındaki film düğmesi (ya da **R**) oyunu duraklatıp "Free Upgrade" penceresini açar; ödüllü reklam
+izlenince sıradaki ana satın alma bedelsiz verilir (`Scripts/QuickUpgrade.cs`, arayüz `Editor/TideboundSceneBuilder.Quick.cs`).
+Bekleme boyunca ikon sönüktür ve tıklanmaz (kalan süre gösterilmez; görev panosundaki reklam düğmesi de öyle). Yalnız
+noktası açık olan şey verilir; balığı yakalanmamış tank ve akvaryum binası verilmez. Alımlar arası 10 dakikadır
+(`skipAdCooldownSeconds`), yeni oyunda ilk teklif 3 dakika sonradır (`skipAdFirstSeconds`); ikisi de oyun süresidir ve
+kayda yazılır. Düğme reklamı doğrudan başlatmaz: CrazyGames, reklam isteme düğmesinin oynanış ekranında durmasını
+yasaklar. Reklam boyunca oyun durur ve ses kesilir.
+
+## CrazyGames bağlantısı
+
+SDK `Assets/CrazySDK`, `Assets/Plugins/crazySDK.jslib` ve `Assets/WebGLTemplates/CrazyGames` altındadır
+(sdk.crazygames.com'daki resmi paket; `Demo` klasörü alınmadı). Oyun tarafı `Scripts/Platform.cs` arayüzünü görür,
+gerçek çağrılar `Platform/CrazyGamesPlatform.cs`'dedir: ödüllü reklam (gösterilemezse ödül yok, bekleme de başlamaz),
+oynanış başladı/durdu bildirimi, sitenin ses kapatma ayarı ve kayıt (SDK Data). `Scripts/PlatformLink.cs` site hazır
+olana kadar "Loading..." perdesi gösterir; 8 saniyede cevap gelmezse oyun sitesiz açılır. Masaüstü sürümünde SDK
+çalışmaz, reklam yerine yer tutucu ekran çıkar.
+
+- **Basic Launch:** reklam yoktur ve işe yaramayan reklam düğmesi red sebebidir; `Data/HarborConfig.asset` içinde şu an
+  `adsEnabled: 0` (iki reklam düğmesi ve R satırı yoktur). Full Launch'ta 1 yapıp sahneyi yeniden kurun.
+- **Yükleme:** WebGL şablonu olarak `CrazyGames` seçilir. SDK'nın site kilidi oyunu crazygames.com ve localhost
+  dışında dondurur; başka yerde yayınlanacaksa alan adı `CrazySDK/Resources/CrazyGamesSettings.asset` listesine eklenir.
+- Gönderim formunda "Progress Save" açılır.
+- **Renkler:** tarayıcı renk yönetimi yaptığı için geniş renkli ekranlarda web sürümü editörden soluk görünür. Web şablonu
+  (`Assets/WebGLTemplates/CrazyGames/index.html`) oyun alanının doygunluğunu CSS ile artırır
+  (`#unity-canvas` → `filter: saturate(1.25)`). SDK güncellenip şablon değişirse bu satır yeniden eklenir.
+
+## Ayarlar menüsü
+
+Esc, P ya da sol üstteki dişli menüyü açar ve oyunu duraklatır: genel, efekt ve ortam sesi; tam ekran, gölgeler;
+dalış kamerasında fare hızı ve yukarı-aşağı çevirme; tuş listesi; Resume ve Quit Game. Tercihler oyun kaydından ayrı
+saklanır (`Scripts/GameSettings.cs`, menü `Scripts/SettingsMenu.cs`). Günlük ya da görev penceresi açıkken Esc onları
+kapatır.
+
+## Final
+
+Akvaryum dolup Grand Beacon alınınca, oyuncu adadayken birkaç saniye sonra bir kez oynar: hava akşama döner,
+havai fişekler patlar, kamera adayı dolaşır ve kutlama kartı gelir (Space/E atlar, Keep Playing oyuna döner).
+`Scripts/FinaleShow.cs` ve `Scripts/Fireworks.cs`; kamera noktaları `Editor/TideboundSceneBuilder.Menu.cs` içinde.
 
 ## Sesler ve canlılar
 
@@ -261,7 +349,8 @@ motoru ve kornası, gemi düdüğü, şamandıra çanı, müşteri konuşması v
 
 **Karışım:** Bütün yükseklikler ve sıklıklar `Scripts/SoundMix.cs` içindedir. Her sesin duyulacağı güç dB olarak
 yazılır ve dosyanın ölçülen gücüne göre kazanca çevrilir; sıralama ödüller, oyuncunun eylemleri, yakındaki olaylar,
-canlılar, fon şeklindedir. Genel düzey `Liman/Sesler` nesnesindeki `Volume` ayarıdır.
+canlılar, fon şeklindedir. Genel düzey `Liman/Sesler` nesnesindeki `Volume` ayarıdır; oyuncunun ayarları bunun
+üstüne uygulanır.
 
 Canlılar: uçan ve konan martılar, yengeçler, kelebekler, yelkenliler, baca dumanı, sallanan ağaçlar, zıplayan
 balıklar.
@@ -285,7 +374,12 @@ olasılığı `squidBuyAllChance` (0,1), alt sınır `squidSmallestBuyShare` (0 
 - **Test - Yengeç Koyu'ndan / Kalamar Sularından / Restorandan / Tersaneden Başla** (biri işaretlenebilir): işaretliyken
   Play'e basınca o bölge dahil her şey alınmış, ilk yükseltmeye yetecek altınla ve balıkçı orada başlanır;
   restoranda tezgâhlar dolu gelir. Yalnızca editörde çalışır; baştan oynamak için işareti kaldırın.
-- **Test - 10k Altın Ekle** ve **Test - Geceye Geç**: yalnızca Play sırasında.
+- **Akvaryum Bölümünden Başla** (alt menü, satış sırasıyla 17 satır): seçilen satıştan hemen önce başlar; öncekiler alınmış
+  ve dolu, o satışın balıkları yakalanmış, fiyatı cebindedir. Rock Pool, Coastal Pool ve Night Waters seçilince o
+  bölümün yapımı açılışta izlenir.
+- **Test - Finalden Hemen Önce (Son Satın Alma)**: her şey alınmış, yalnız Grand Oceanarium eksik; altın hazır ve
+  balıkçı satın alma noktasının yanında başlar.
+- **Test - 10k Altın Ekle**, **Test - Geceye Geç** ve **Test - Final Kutlamasını Oynat**: yalnızca Play sırasında.
 
 ## Oyuncu karakteri
 

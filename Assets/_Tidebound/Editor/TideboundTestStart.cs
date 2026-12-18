@@ -20,7 +20,9 @@ namespace Tidebound.EditorTools
             Island,
             Dive,
             Submarine,
-            AllFish
+            AllFish,
+            Finale,
+            Section
         }
 
         private const string Key = HarborSave.TestStartKey;
@@ -33,10 +35,31 @@ namespace Tidebound.EditorTools
         private const string DiveMenu = "Tidebound/Test - Dalıştaki Tüm Balıklar Yakalanmış (Ufuk Adası)";
         private const string SubMenu = "Tidebound/Test - Denizaltıdan Başla";
         private const string AllFishMenu = "Tidebound/Test - Tüm Balıklar Bulunmuş, Denizaltı Hazır (Ufuk Adası)";
+        private const string FinaleMenu = "Tidebound/Test - Finalden Hemen Önce (Son Satın Alma)";
+        private const string FinalePlayMenu = "Tidebound/Test - Final Kutlamasını Oynat (Play'de)";
         private const string GoldMenu = "Tidebound/Test - 10k Altın Ekle (Play'de)";
         private const string BigGoldMenu = "Tidebound/Test - 100k Altın Ekle (Play'de)";
         private const string MillionMenu = "Tidebound/Test - 1M Altın Ekle (Play'de)";
         private const string NightMenu = "Tidebound/Test - Geceye Geç (Play'de)";
+        // Satış sırasıyla (bkz. Aquarium.TestStartFrom): her biri o satıştan hemen önce başlar.
+        private const string SectionMenu = "Tidebound/Akvaryum Bölümünden Başla/";
+        private const string Section0 = SectionMenu + "1 - Coral Reef Tank'tan Başla";
+        private const string Section1 = SectionMenu + "2 - Open Sea Tank'tan Başla";
+        private const string Section2 = SectionMenu + "3 - Tropical Lagoon'dan Başla";
+        private const string Section3 = SectionMenu + "4 - Sea Bass Cove'dan Başla";
+        private const string Section4 = SectionMenu + "5 - Ray Touch Tank'tan Başla";
+        private const string Section5 = SectionMenu + "6 - Rock Pool'dan Başla";
+        private const string Section6 = SectionMenu + "7 - Coastal Pool'dan Başla";
+        private const string Section7 = SectionMenu + "8 - Night Waters'tan Başla";
+        private const string Section8 = SectionMenu + "9 - Jellyfish Sanctum'dan Başla";
+        private const string Section9 = SectionMenu + "10 - Lighthouse Lamp'tan Başla";
+        private const string Section10 = SectionMenu + "11 - Denizaltı Satışından Başla";
+        private const string Section11 = SectionMenu + "12 - Lighthouse Lens'ten Başla";
+        private const string Section12 = SectionMenu + "13 - Midnight Waters'tan Başla";
+        private const string Section13 = SectionMenu + "14 - The Trench'ten Başla";
+        private const string Section14 = SectionMenu + "15 - Grand Beacon'dan Başla";
+        private const string Section15 = SectionMenu + "16 - Deep Sea Abyss'ten Başla";
+        private const string Section16 = SectionMenu + "17 - Grand Oceanarium'dan Başla";
         // Restoran denemesinde mutfak boş tezgâhla başlamasın.
         private const int StartingStock = 12;
 
@@ -107,6 +130,112 @@ namespace Tidebound.EditorTools
         [MenuItem(AllFishMenu, true)]
         private static bool ShowAllFish() => Show(AllFishMenu, Place.AllFish);
 
+        [MenuItem(FinaleMenu, priority = 48)]
+        private static void ToggleFinale() => Toggle(Place.Finale);
+
+        [MenuItem(FinaleMenu, true)]
+        private static bool ShowFinale() => Show(FinaleMenu, Place.Finale);
+
+        // ---------------------------------------------------------------- Akvaryumda bölüm bölüm başlama
+
+        [MenuItem(Section0, priority = 20)]
+        private static void ToggleSection0() => ToggleSection(0);
+
+        [MenuItem(Section1, priority = 21)]
+        private static void ToggleSection1() => ToggleSection(1);
+
+        [MenuItem(Section2, priority = 22)]
+        private static void ToggleSection2() => ToggleSection(2);
+
+        [MenuItem(Section3, priority = 23)]
+        private static void ToggleSection3() => ToggleSection(3);
+
+        [MenuItem(Section4, priority = 24)]
+        private static void ToggleSection4() => ToggleSection(4);
+
+        [MenuItem(Section5, priority = 25)]
+        private static void ToggleSection5() => ToggleSection(5);
+
+        [MenuItem(Section6, priority = 26)]
+        private static void ToggleSection6() => ToggleSection(6);
+
+        [MenuItem(Section7, priority = 27)]
+        private static void ToggleSection7() => ToggleSection(7);
+
+        [MenuItem(Section8, priority = 28)]
+        private static void ToggleSection8() => ToggleSection(8);
+
+        [MenuItem(Section9, priority = 29)]
+        private static void ToggleSection9() => ToggleSection(9);
+
+        [MenuItem(Section10, priority = 30)]
+        private static void ToggleSection10() => ToggleSection(10);
+
+        [MenuItem(Section11, priority = 31)]
+        private static void ToggleSection11() => ToggleSection(11);
+
+        [MenuItem(Section12, priority = 32)]
+        private static void ToggleSection12() => ToggleSection(12);
+
+        [MenuItem(Section13, priority = 33)]
+        private static void ToggleSection13() => ToggleSection(13);
+
+        [MenuItem(Section14, priority = 34)]
+        private static void ToggleSection14() => ToggleSection(14);
+
+        [MenuItem(Section15, priority = 35)]
+        private static void ToggleSection15() => ToggleSection(15);
+
+        [MenuItem(Section16, priority = 36)]
+        private static void ToggleSection16() => ToggleSection(16);
+
+        [MenuItem(Section0, true)]
+        [MenuItem(Section1, true)]
+        [MenuItem(Section2, true)]
+        [MenuItem(Section3, true)]
+        [MenuItem(Section4, true)]
+        [MenuItem(Section5, true)]
+        [MenuItem(Section6, true)]
+        [MenuItem(Section7, true)]
+        [MenuItem(Section8, true)]
+        [MenuItem(Section9, true)]
+        [MenuItem(Section10, true)]
+        [MenuItem(Section11, true)]
+        [MenuItem(Section12, true)]
+        [MenuItem(Section13, true)]
+        [MenuItem(Section14, true)]
+        [MenuItem(Section15, true)]
+        [MenuItem(Section16, true)]
+        private static bool ShowSections()
+        {
+            string[] menus =
+            {
+                Section0, Section1, Section2, Section3, Section4, Section5, Section6, Section7, Section8,
+                Section9, Section10, Section11, Section12, Section13, Section14, Section15, Section16
+            };
+            for (int i = 0; i < menus.Length; i++) Menu.SetChecked(menus[i], Selected == Place.Section && SectionIndex == i);
+            return !EditorApplication.isPlaying;
+        }
+
+        private static int SectionIndex
+        {
+            get => EditorPrefs.GetInt(Key + ".Section", 0);
+            set => EditorPrefs.SetInt(Key + ".Section", value);
+        }
+
+        private static void ToggleSection(int index)
+        {
+            Selected = Selected == Place.Section && SectionIndex == index ? Place.None : Place.Section;
+            SectionIndex = index;
+        }
+
+        [MenuItem(FinalePlayMenu, priority = 62)]
+        private static void PlayFinale()
+        {
+            var finale = Object.FindFirstObjectByType<FinaleShow>();
+            if (finale != null) finale.Play();
+        }
+
         [MenuItem(GoldMenu, priority = 60)]
         private static void AddGold()
         {
@@ -140,6 +269,7 @@ namespace Tidebound.EditorTools
         [MenuItem(BigGoldMenu, true)]
         [MenuItem(MillionMenu, true)]
         [MenuItem(NightMenu, true)]
+        [MenuItem(FinalePlayMenu, true)]
         private static bool WhilePlaying() => EditorApplication.isPlaying;
 
         private static void OnPlayMode(PlayModeStateChange change)
@@ -185,7 +315,7 @@ namespace Tidebound.EditorTools
                 // Satın alma sesleri aynı anda çalmasın.
                 AudioListener.volume = 0f;
                 muteUntil = EditorApplication.timeSinceStartup + 1.5;
-                if (place == Place.Island || place == Place.Dive || place == Place.Submarine || place == Place.AllFish)
+                if (OnIsland(place))
                 {
                     harbor.TestSkipTo(UpgradeId.ShipFunnel);
                     var journal = Object.FindFirstObjectByType<HarborJournal>();
@@ -193,7 +323,7 @@ namespace Tidebound.EditorTools
                     {
                         journal.TestDiscover();
                         if (place == Place.Dive) journal.TestDiscoverDive();
-                        if (place == Place.AllFish) journal.TestDiscoverAll();
+                        if (place == Place.AllFish || place == Place.Finale) journal.TestDiscoverAll();
                     }
                 }
                 else if (place == Place.Shipyard)
@@ -224,10 +354,10 @@ namespace Tidebound.EditorTools
             }
 
             if (EditorApplication.timeSinceStartup < muteUntil) return;
-            AudioListener.volume = 1f;
+            RestoreVolume();
 
             // Ufuk adasında gemi bitince oyuncu adanın iskelesine konur.
-            if (place == Place.Island || place == Place.Dive || place == Place.Submarine || place == Place.AllFish)
+            if (OnIsland(place))
             {
                 var steamer = Object.FindFirstObjectByType<SteamerBuild>();
                 var voyage = Object.FindFirstObjectByType<ShipVoyage>();
@@ -257,6 +387,30 @@ namespace Tidebound.EditorTools
                     // Denizaltı iskelesinin ortası, halkanın hemen gerisi.
                     player.transform.position = new Vector3(-1.8f, 0.62f, 31.4f + TideboundSceneBuilder.HorizonShift);
                 }
+                else if (place == Place.Section)
+                {
+                    var aquarium = Object.FindFirstObjectByType<Aquarium>();
+                    if (aquarium != null)
+                    {
+                        (Vector3 pad, int price) = aquarium.TestStartFrom(SectionIndex);
+                        // Sıradaki satış hemen alınabilsin.
+                        harbor.AddBonus(price);
+                        // Noktanın hemen güneyi: halkanın dışı, aynı katta.
+                        player.Dismount(new Vector3(pad.x, 0.62f, pad.z - 1.2f));
+                    }
+                }
+                else if (place == Place.Finale)
+                {
+                    var aquarium = Object.FindFirstObjectByType<Aquarium>();
+                    if (aquarium != null)
+                    {
+                        // Son satış (Grand Oceanarium): alınınca final gelir.
+                        (Vector3 pad, int price) = aquarium.TestStartFrom(Aquarium.SaleSteps - 1);
+                        harbor.AddBonus(price);
+                        // Noktanın iki adım güneyi.
+                        player.Dismount(new Vector3(pad.x, 0.62f, pad.z - 2.2f));
+                    }
+                }
 
                 var islandView = Object.FindFirstObjectByType<HarborCamera>();
                 if (islandView != null) islandView.Snap();
@@ -278,10 +432,20 @@ namespace Tidebound.EditorTools
             Finish();
         }
 
+        private static bool OnIsland(Place place) => place == Place.Island || place == Place.Dive || place == Place.Submarine
+            || place == Place.AllFish || place == Place.Finale || place == Place.Section;
+
         private static void Finish()
         {
             EditorApplication.update -= Step;
-            AudioListener.volume = 1f;
+            RestoreVolume();
+        }
+
+        // Deneme başlarken kısılan ses, oyuncunun ayarına döner.
+        private static void RestoreVolume()
+        {
+            GameSettings.Load();
+            AudioListener.volume = GameSettings.Master;
         }
     }
 }

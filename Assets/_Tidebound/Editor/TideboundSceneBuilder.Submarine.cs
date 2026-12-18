@@ -485,6 +485,20 @@ namespace Tidebound.EditorTools
             healthPanel.gameObject.SetActive(false);
 
             GameObject controls = BuildDiveControls("DenizaltiKontrol", control, true);
+            // Sonar (dükkândan alınır): derinlik yazısının üstünde aranan balığa dönen ok, uzaklığı ve yüksekliği.
+            Sprite pointer = HarborAssets.Icon("ui_sonar", 64, q =>
+            {
+                bool body = q.y > -0.75f && Mathf.Abs(q.x) < (0.9f - q.y) * 0.45f;
+                bool notch = Mathf.Abs(q.x) < (-0.3f - q.y) * 0.8f;
+                return new Color(1f, 1f, 1f, body && !notch ? 1f : 0f);
+            });
+            Image sonar = ui.Image("Sonar", controls.transform, new Vector2(0.5f, 0f), new Vector2(0f, 92f), new Vector2(430f, 60f), ui.Panel,
+                HarborUi.Ink);
+            Image sonarArrow = ui.Image("Ok", sonar.transform, Middle, new Vector2(-176f, 0f), new Vector2(46f, 46f), pointer,
+                HarborHud.GoldColor);
+            var sonarText = ui.Text("Yazi", sonar.transform, Middle, new Vector2(30f, 0f), new Vector2(340f, 48f), "SONAR", 30f, Color.white);
+            HarborUi.Fit(sonarText, 18f);
+            sonar.gameObject.SetActive(false);
 
             var component = control.gameObject.AddComponent<SubZone>();
             Set(component, "harbor", harbor);
@@ -519,6 +533,9 @@ namespace Tidebound.EditorTools
             Set(component, "crosshair", (RectTransform)controls.transform.Find("Nisan"));
             Set(component, "surfaceFill", (RectTransform)controls.transform.Find("Panel/YuzeyDolum"));
             Set(component, "readout", controls.transform.Find("Derinlik/Yazi").GetComponent<TMPro.TMP_Text>());
+            Set(component, "sonar", sonar.gameObject);
+            Set(component, "sonarArrow", sonarArrow.rectTransform);
+            Set(component, "sonarText", sonarText);
             Transform model = player.Model;
             Set(component, "upperArmRight", Bone(model, "upperarm.r"));
             Set(component, "lowerArmRight", Bone(model, "lowerarm.r"));

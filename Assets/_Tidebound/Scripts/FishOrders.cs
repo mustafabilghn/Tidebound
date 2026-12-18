@@ -10,9 +10,10 @@ namespace Tidebound
     /// <summary>
     /// Akvaryumun önündeki görev panosu ("Dive Missions"). Gece çıkanı da dahil bütün dalış balıkları bulununca açılır. Panoda
     /// tek bir görev asılıdır: üç kâğıdın her biri bir balığı ve adedini söyler. Üçü de tamamlanınca ödül panoda alınır ve yeni
-    /// görev asılır; yapılamayan görev bütünüyle değiştirilebilir. Dalış ve derin deniz türleri istenir; bulunmuş bir
-    /// tür, görev beklediği sürece yeniden vurulabilir. Denizaltı bölgesinin bütün balıkları da bulununca görevler yalnız
-    /// derin deniz balıklarından çıkar ve (türe göre yüksek) ödülleri bu yüzden çok daha iyidir. Ödül, istenen balık başına sabit bir altındır.
+    /// görev asılır. Görev geçilemez ya da değiştirilemez; avlanmadan ödülünü almak isteyen reklam izler (arada bekleme süresi vardır). Dalış ve derin deniz türleri istenir: denizaltı alındıktan sonra her görev
+    /// rastgele bir bölgeden gelir (bir görevde iki bölge karışmaz) ve panoda hangisi olduğu yazar. Bulunmuş bir
+    /// tür, görev beklediği sürece yeniden vurulabilir. Ödül, istenen balık başına sabit bir altındır;
+    /// akvaryum büyüdükçe önemsizleşmesin diye yarım dakikalık bilet gelirinin altına da düşmez.
     /// </summary>
     [DefaultExecutionOrder(160)]
     public sealed class FishOrders : MonoBehaviour
@@ -21,6 +22,8 @@ namespace Tidebound
         public const int Slots = 3;
         private const int MaxFish = 3;
         private const int Listed = 3;
+        // Derin deniz görevleri bu kadar tür bulununca başlar: daha azında hep aynı balıklar istenirdi.
+        private const int DeepUnlock = 5;
         private const float RingRadius = 1.1f;
         private const float PromptReach = 2.8f;
 
@@ -76,6 +79,8 @@ namespace Tidebound
         [SerializeField] private GameObject worldRewardRow;
         [SerializeField] private TMP_Text worldReward;
         [SerializeField] private GameObject worldEmpty;
+        [SerializeField] private Image worldAreaBack;
+        [SerializeField] private TMP_Text worldArea;
         [Header("Sipariş penceresi")]
         [SerializeField] private GameObject panel;
         [SerializeField] private Card[] panelNotes = new Card[Slots];
@@ -85,14 +90,21 @@ namespace Tidebound
         [SerializeField] private Image actionBack;
         [SerializeField] private TMP_Text actionText;
         [SerializeField] private GameObject panelEmpty;
+        [SerializeField] private Image panelAreaBack;
+        [SerializeField] private TMP_Text panelArea;
         [SerializeField] private Button closeButton;
         [SerializeField] private Button closeZone;
         [SerializeField] private Sprite[] icons = new Sprite[0];
+        [SerializeField] private RewardedAd ad;
 
         private Order order;
         private readonly int[] individuals = new int[FishSpecies.Count];
         private readonly bool[] nightOnly = new bool[FishSpecies.Count];
         private float refreshIn;
+        private float adWait;
+
+        /// <summary>Reklamla yeniden ödül alınabilmesine kalan oyun süresi (saniye).</summary>
+        public float AdWait => adWait;
 
         /// <summary>Sipariş asıldı, ilerledi ya da teslim edildi (kayıt için).</summary>
         public event Action Changed;
@@ -103,15 +115,13 @@ namespace Tidebound
         public int Required { get; private set; }
         public bool Unlocked => Required > 0 && Found >= Required;
 
-        /// <summary>Denizaltı bölgesinin bütün balıkları bulundu: görevler artık yalnız derin deniz balıklarından çıkar.</summary>
-        public bool DeepOnly { get; private set; }
-        private int deepState = -1;
-
         /// <summary>Panoda sipariş asılı mı.</summary>
         public bool Active => order != null;
 
         /// <summary>Ödülü alınmayı bekleyen sipariş var mı.</summary>
         public bool Ready => order != null && order.Complete;
+        /// <summary>Görev penceresi açık.</summary>
+        public bool IsOpen => panel != null && panel.activeSelf;
 
         /// <summary>Okun gösterdiği yer (panonun önü).</summary>
         public Transform Target => target;
@@ -222,27 +232,17 @@ namespace Tidebound
 
             Found = found;
             Required = required;
-
-            int deepFound = 0, deepRequired = 0;
-            for (int species = 0; species < FishSpecies.Count; species++)
-            {
-                if (!IsDeep(species) || individuals[species] == 0) continue;
-                deepRequired++;
-                if (journal.IsDiscovered(species)) deepFound++;
-            }
-
-            DeepOnly = aquarium.SubReady && deepRequired > 0 && deepFound >= deepRequired;
-            // Yalnız oyun sırasında geçiş olunca haber verilir; yüklenen kayıtta sessizce açık gelir.
-            if (deepState == 0 && DeepOnly && Time.timeSinceLevelLoad > 20f) hud.Toast("Deep-sea missions! The board now asks only for submarine fish and pays far more", 6f);
-            deepState = DeepOnly ? 1 : 0;
         }
 
-        // Üç ayrı tür seçilir; değiştirilen siparişin türleri, yeterince başka tür varsa yeniden gelmez.
+        // Tek bölgeden üç ayrı tür seçilir; değiştirilen siparişin türleri, yeterince başka tür varsa yeniden gelmez.
+        // Derin denizde yeterli tür bulunduysa bölge her görevde rastgele seçilir: oyuncu tek göreve iki yolculuk yapmaz.
         private Order Make(Order replaced)
         {
-            var pool = new List<int>();
+            var dive = new List<int>();
+            var deep = new List<int>();
             for (int species = 0; species < FishSpecies.Count; species++)
-                if (Eligible(species) && (!DeepOnly || IsDeep(species))) pool.Add(species);
+                if (Eligible(species)) (IsDeep(species) ? deep : dive).Add(species);
+            List<int> pool = deep.Count >= DeepUnlock && (dive.Count < Slots || UnityEngine.Random.value < 0.5f) ? deep : dive;
             if (replaced != null)
                 for (int i = 0; i < replaced.species.Count && pool.Count > Slots; i++) pool.Remove(replaced.species[i]);
             if (pool.Count < Slots) return null;
@@ -268,7 +268,9 @@ namespace Tidebound
             int reward = 0;
             for (int i = 0; i < order.species.Count; i++)
                 reward += order.need[i] * config.MissionRewardOf(order.species[i], IsDeep(order.species[i]));
-            return reward;
+            // Alt sınır yuvarlak binlik: panoda yazanla verilen aynı olsun.
+            int floor = Mathf.RoundToInt(aquarium.IncomePerMinute * config.missionRewardFloorMinutes / 1000f) * 1000;
+            return Mathf.Max(reward, floor);
         }
 
         private void Fill()
@@ -288,20 +290,36 @@ namespace Tidebound
             Changed?.Invoke();
         }
 
-        // Penceredeki tek düğme: sipariş bittiyse ödülü alır, bitmediyse bütün siparişi değiştirir.
+        // Penceredeki tek düğme: görev bittiyse ödülü alır; bitmediyse reklam izlenince aynı ödülü avlanmadan verir
+        // (son reklamla alımın üstünden bekleme süresi geçtiyse).
         private void Act()
         {
             if (order == null) return;
             if (order.Complete)
             {
-                int reward = RewardOf(order);
-                harbor.AddBonus(reward);
-                sounds.PlayCoins();
-                effects.Sparkle(spot.position + Vector3.up * 2.2f, 36);
-                hud.Toast($"Mission complete! +{GoldText.Short(reward)} Gold", 4f);
+                Pay("Mission complete!");
+                return;
             }
-            else sounds.PlayPurchase();
 
+            if (adWait > 0f || !harbor.Config.adsEnabled) return;
+            Order shown = order;
+            ad.Show(() =>
+            {
+                if (order != shown) return;
+                // Ödülle birlikte kayda girsin diye önce süre başlar.
+                adWait = harbor.Config.missionAdCooldownSeconds;
+                Pay("Reward claimed!");
+            });
+        }
+
+        // Ödülü verir ve yeni görevi asar.
+        private void Pay(string message)
+        {
+            int reward = RewardOf(order);
+            harbor.AddBonus(reward);
+            sounds.PlayCoins();
+            effects.Sparkle(spot.position + Vector3.up * 2.2f, 36);
+            hud.Toast($"{message} +{GoldText.Short(reward)} Gold", 4f);
             order = Make(order);
             Refresh();
             Changed?.Invoke();
@@ -315,18 +333,23 @@ namespace Tidebound
             if (!open)
             {
                 prompt.SetActive(false);
+                refreshIn = 0f;
                 return;
             }
 
+            // Yalnız oyun süresi sayılır: oyun duraklatılmışken ve kapalıyken beklemez.
+            if (adWait > 0f) adWait = Mathf.Max(0f, adWait - Time.deltaTime);
+
+            // Pano her zaman güncellenir: kilitliyken yazı, bütün balıklar bulununca hemen görev.
             refreshIn -= Time.deltaTime;
-            if (refreshIn <= 0f && aquarium.IncomePerMinute > 0f)
+            if (refreshIn <= 0f)
             {
                 refreshIn = 0.5f;
                 Fill();
                 Refresh();
             }
 
-            Keyboard keys = Keyboard.current;
+            Keyboard keys = SettingsMenu.Blocking || RewardedAd.Showing ? null : Keyboard.current;
             if (panel.activeSelf)
             {
                 // Günlük açılırsa pencere kapanır; girdiyi artık günlük tutar.
@@ -375,24 +398,46 @@ namespace Tidebound
             }
 
             bool any = order != null;
+            ShowArea(any);
             worldRewardRow.SetActive(any);
             panelRewardRow.SetActive(any);
-            actionButton.gameObject.SetActive(any);
+            actionButton.gameObject.SetActive(any && (order.Complete || harbor.Config.adsEnabled));
             if (any)
             {
                 string reward = GoldText.Short(RewardOf(order));
                 worldReward.text = reward;
                 panelReward.text = reward;
-                actionText.text = order.Complete ? "CLAIM" : "CHANGE MISSION";
-                actionBack.color = order.Complete ? new Color(0.24f, 0.62f, 0.32f) : new Color(0.62f, 0.44f, 0.26f);
+                bool waiting = !order.Complete && adWait > 0f;
+                // Kalan süre yazılmaz: düğme gri ve kapalı durur, süre dolunca yeniden açılır.
+                actionText.text = order.Complete ? "CLAIM" : "WATCH AD TO CLAIM";
+                actionBack.color = order.Complete ? new Color(0.24f, 0.62f, 0.32f)
+                    : waiting ? new Color(0.45f, 0.47f, 0.50f)
+                    : new Color(0.42f, 0.34f, 0.70f);
+                actionButton.interactable = !waiting;
             }
 
-            string locked = $"Find every dive fish\nto unlock missions\n{Found}/{Required}";
+            string locked = $"Catch all dive fish\nto unlock missions\n{Found}/{Required}";
             foreach (GameObject empty in new[] { worldEmpty, panelEmpty })
             {
                 empty.SetActive(!any);
-                if (!any) empty.GetComponent<TMP_Text>().text = locked;
+                if (!any) empty.GetComponentInChildren<TMP_Text>(true).text = locked;
             }
+        }
+
+        // Balığın hangi bölgede yaşadığı unutulabilir: görevin yeri panoda ve pencerede yazar. İki bölgeli görev yalnız
+        // eski kayıttan gelebilir.
+        private void ShowArea(bool any)
+        {
+            worldAreaBack.gameObject.SetActive(any);
+            panelAreaBack.gameObject.SetActive(any);
+            if (!any) return;
+            bool deep = false, dive = false;
+            foreach (int species in order.species)
+                if (IsDeep(species)) deep = true;
+                else dive = true;
+            worldArea.text = deep && dive ? "PIER + SUB" : deep ? "SUBMARINE" : "DIVE PIER";
+            panelArea.text = deep && dive ? "DIVE PIER + SUBMARINE" : deep ? "TAKE THE SUBMARINE" : "DIVE FROM THE PIER";
+            worldAreaBack.color = panelAreaBack.color = deep ? new Color(0.19f, 0.25f, 0.55f) : new Color(0.08f, 0.50f, 0.55f);
         }
 
         private void Show(Note note, int index)
@@ -412,6 +457,7 @@ namespace Tidebound
         public void WriteTo(SaveData data)
         {
             data.orders.Clear();
+            data.missionAdWait = adWait;
             if (order == null) return;
             var parts = new string[order.species.Count];
             for (int k = 0; k < parts.Length; k++) parts[k] = $"{(SpeciesId)order.species[k]}:{order.need[k]}:{order.have[k]}";
@@ -422,6 +468,7 @@ namespace Tidebound
         public void Restore(SaveData data)
         {
             order = null;
+            adWait = Mathf.Clamp(data.missionAdWait, 0f, harbor.Config.missionAdCooldownSeconds);
             foreach (string entry in data.orders)
             {
                 // Eski kayıtlarda balıklardan sonra "|" ile ödül bilgisi gelir; artık ödül balıklardan hesaplanır.

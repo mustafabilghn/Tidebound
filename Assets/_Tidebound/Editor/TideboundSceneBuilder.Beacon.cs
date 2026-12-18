@@ -10,8 +10,8 @@ namespace Tidebound.EditorTools
     {
         private LighthouseBeacon lighthouseBeacon;
 
-        /// <summary>Fenerin dibindeki satın alma noktasının yeri (kuleye ve salon duvarına değmez).</summary>
-        private static Vector3 LighthousePadAt => new Vector3(HorizonLighthouse.x - 4.2f, AquariumPadY, HorizonLighthouse.y + 1.6f);
+        /// <summary>Fenerin satın alma noktası: kulenin sağında, açık çimende (önünde palmiyelerin altında kalıyordu).</summary>
+        internal static Vector3 LighthousePadAt => new Vector3(HorizonLighthouse.x + 5f, AquariumPadY, HorizonLighthouse.y - 2.6f);
 
         private LighthouseBeacon BuildBeacon()
         {

@@ -305,7 +305,7 @@ namespace Tidebound
 
             // Varışa yakın yön hızla hedefe oturur, gemi tam rıhtım yönünde durur.
             float smoothing = Mathf.Lerp(TurnSmoothing, 0.05f, Mathf.InverseLerp(length - 5f, length, along));
-            yawNow = Mathf.SmoothDampAngle(yawNow, yaw, ref yawSpeed, smoothing);
+            if (Time.deltaTime > 0f) yawNow = Mathf.SmoothDampAngle(yawNow, yaw, ref yawSpeed, smoothing);
             transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawNow, 0f));
         }
 

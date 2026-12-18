@@ -27,12 +27,15 @@ The `.fbx` and `.png` files are covered by the Git LFS rules in `.gitattributes`
 
 - `Pixabay/water-splash-46402.mp3`: "water splash", used for catching a fish. Supplied by the project
   owner on 2026-12-01 (file name `freesound_community-water-splash-46402.mp3`, which is how Pixabay names
-  downloads). The source page and licence were not checked from here; Pixabay normally licenses such files
-  under its Content License (free use, no attribution). Confirm on the original page and record the link here.
+  downloads). Source page:
+  https://pixabay.com/sound-effects/film-special-effects-water-splash-46402/ (read on 2026-12-18): "Free for use under the
+  Pixabay Content License"; artist shown as nilbul (Freesound). The original Freesound licence was not checked.
 - `Pixabay/grosse-assiette-vide-sur-table-108318.mp3`: "grosse assiette vide sur table" (a plate put on a table),
   used when a dish is served. Supplied by the project owner on 2026-12-03 (file name
-  `freesound_community-grosse-assiette-vide-sur-table-108318.mp3`). Source page and licence not checked from here;
-  confirm on the original page and record the link here. The game plays `Pixabay/plate-on-table.wav`, a copy of it
+  `freesound_community-grosse-assiette-vide-sur-table-108318.mp3`). Source page:
+  https://pixabay.com/sound-effects/film-special-effects-grosse-assiette-vide-sur-table-108318/ (read on 2026-12-18):
+  "Free for use under the Pixabay Content License"; artist shown as cidchili (Freesound). The original Freesound licence
+  was not checked. The game plays `Pixabay/plate-on-table.wav`, a copy of it
   with the leading silence cut and the level raised by 6 dB.
 - `Pixabay/turnpage-99756.mp3`: "turnPage" by partheeban, used when a journal page is turned. Supplied by the project owner on
   2026-12-06 (file name `freesound_community-turnpage-99756.mp3`). Source page:

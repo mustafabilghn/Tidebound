@@ -84,9 +84,9 @@ namespace Tidebound
                 return false;
             }
 
-            Vector2 delta = mouse.delta.ReadValue() * Sensitivity;
+            Vector2 delta = mouse.delta.ReadValue() * (Sensitivity * GameSettings.LookSensitivity);
             Yaw = Mathf.Repeat(Yaw + delta.x, 360f);
-            Pitch = Mathf.Clamp(Pitch - delta.y, MinPitch, MaxPitch);
+            Pitch = Mathf.Clamp(Pitch + (GameSettings.InvertLook ? delta.y : -delta.y), MinPitch, MaxPitch);
             return true;
         }
 

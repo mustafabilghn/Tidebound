@@ -1020,10 +1020,10 @@ namespace Tidebound.EditorTools
             name.textWrappingMode = TextWrappingModes.Normal;
             name.lineSpacing = -12f;
             HarborUi.Fit(name, 22f);
-            var effect = ui.Text("Etki", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -9f), new Vector2(310f, 34f), hint, 28f,
+            var effect = ui.Text("Etki", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -8f), new Vector2(310f, 40f), hint, 34f,
                 HarborHud.FishColor);
             HarborUi.Fit(effect, 18f);
-            var price = ui.Text("Fiyat", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -50f), new Vector2(310f, 44f),
+            var price = ui.Text("Fiyat", label, new Vector2(0.5f, 0.5f), new Vector2(0f, -51f), new Vector2(310f, 44f),
                 GoldText.Short(harbor.PriceOf(id)) + " Gold", 36f, HarborHud.GoldColor);
             HarborUi.Fit(price, 22f);
             Sprite square = HarborAssets.Icon("ui_square", 8, _ => Color.white);
@@ -1039,6 +1039,7 @@ namespace Tidebound.EditorTools
             Set(component, "player", player);
             Set(component, "effects", effects);
             Set(component, "upgrade", id);
+            Set(component, "title", title.Replace("\n", " "));
             Set(component, "visual", visual);
             Set(component, "pad", pad);
             Set(component, "idleMaterial", p.PadIdle);

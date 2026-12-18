@@ -102,7 +102,7 @@ namespace Tidebound.EditorTools
         // ---------------------------------------------------------------- Bölümler
         // Yapı sırayla açılır: meydan, sol kanat, ön havuzlar, sağ kanat, arka bölüm. Her parça kurulduğu bölümü taşır.
 
-        /// <summary>Çizilen parçanın bölümü (0 meydan, 1 sol kanat, 2 ön havuzlar, 3 sağ kanat, 4 arka bölüm).</summary>
+        /// <summary>Çizilen parçanın bölümü (0 meydan, 1 sol kanat, 2 sol havuz, 3 sağ havuz, 4 sağ kanat, 5 arka bölüm).</summary>
         private int room;
 
         private void RoomShell() => Use("shell" + room, 2400);
@@ -811,19 +811,10 @@ namespace Tidebound.EditorTools
             Cone("StoneLight", pot, 0.55f, 0.75f, 0.9f, 10, "BenchWoodDark");
             Plant(pot.x, pot.y + 0.5f, pot.z, 1.5f);
 
-            // Danışma masası, harita panosu.
+            // Dalış dükkânının tezgâhı, harita panosu.
             Vector3 desk = Px(930f, 668f);
-            Wall(desk.x, desk.z - 0.9f, desk.x, desk.z + 0.9f, 1.15f);
-            Box("Teak", desk + new Vector3(0f, 0.55f, 0f), new Vector3(2.0f, 1.1f, 2.6f));
-            Box("BenchWood", desk + new Vector3(0f, 1.16f, 0f), new Vector3(2.3f, 0.14f, 2.95f));
-            Box("White", desk + new Vector3(-0.3f, 1.25f, 0.8f), new Vector3(0.8f, 0.04f, 0.6f));
-            Box("White", desk + new Vector3(-0.2f, 1.25f, -0.1f), new Vector3(0.7f, 0.04f, 0.45f));
-            for (int k = 0; k < 10; k++)
-            {
-                float a = k * Mathf.PI / 5f, b = (k + 1) * Mathf.PI / 5f;
-                Vector3 at = desk + new Vector3(0.1f, 1.33f, -0.85f);
-                Beam(k % 2 == 0 ? "Red" : "White", at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.45f, at + new Vector3(Mathf.Cos(b), 0f, Mathf.Sin(b)) * 0.45f, 0.18f);
-            }
+            InfoDeskAt = desk;
+            DiveStall(desk);
 
             Vector3 map = Px(990f, 672f);
             Wall(map.x, map.z - 1f, map.x, map.z + 1f, 0.15f);
@@ -856,7 +847,8 @@ namespace Tidebound.EditorTools
             Box("WoodDark", chalk2 + Vector3.up * 2.34f, new Vector3(2.7f, 0.18f, 0.2f));
 
             // Sipariş panosu girişin dışında, sağdaki çimende: içeride arkasını kapatmasın. Direkleri biraz gömülü, alçak dursun.
-            OrderStand(new Vector3(11f, FL - OrderSink * OrderScale, -19.9f));
+            // Dalış iskelesinin tam önünde, onunla aynı hizada.
+            OrderStand(new Vector3(14f, FL - OrderSink * OrderScale, -19.9f));
             for (int i = 0; i < 4; i++) Box("White", chalk2 + new Vector3(0f, 2.0f - i * 0.32f, -0.09f), new Vector3(1.9f - i % 2 * 0.4f, 0.08f, 0.02f));
             Vector3 black = Px(776f, 348f);
             Round(black.x, black.z, 0.45f);
@@ -866,12 +858,104 @@ namespace Tidebound.EditorTools
 
         /// <summary>Sipariş panosunun dibinin ortası (salonun yerel ekseninde); yazıları sahne kurucu üstüne yazar.</summary>
         internal Vector3 OrderBoardAt;
+        /// <summary>Girişin sağındaki dalış dükkânı tezgâhının dibinin ortası.</summary>
+        internal Vector3 InfoDeskAt;
         /// <summary>Panonun büyüklük çarpanı; yazılar da bununla büyür.</summary>
         internal const float OrderScale = 1.1f;
         /// <summary>Direklerin toprağa gömülen kısmı (ölçeklenmemiş).</summary>
         internal const float OrderSink = 0.45f;
         /// <summary>Panodaki üç kâğıdın yatıklığı (derece).</summary>
         internal static readonly float[] OrderNoteTilt = { 2.4f, -1.2f, -2.8f };
+
+        // Dalış dükkânı: lacivert yüzlü tezgâh ve arkasında kameraya dönük ekipman rafı (kıyafet, palet, zıpkın, maske, tüp).
+        private void DiveStall(Vector3 at)
+        {
+            Vector3 P(float x, float y, float z) => at + new Vector3(x, y, z);
+            void Slab(string paint, float x, float y, float z, float width, float height, float depth) =>
+                Box(paint, P(x, y, z), new Vector3(width, height, depth));
+
+            Wall(at.x, at.z - 0.9f, at.x, at.z + 0.9f, 1.15f);
+            Wall(at.x - 1.55f, at.z + 1.68f, at.x + 1.55f, at.z + 1.68f, 0.12f);
+
+            // Tezgâh: girişe ve müşteriye bakan yüzleri lacivert, ortasından turkuaz şerit.
+            Slab("Teak", 0f, 0.55f, 0f, 2.3f, 1.1f, 2.9f);
+            Slab("Navy", 0f, 0.6f, -1.47f, 2.12f, 0.82f, 0.04f);
+            Slab("Teal", 0f, 0.6f, -1.5f, 2.12f, 0.14f, 0.02f);
+            Slab("Navy", -1.17f, 0.6f, 0f, 0.04f, 0.82f, 2.7f);
+            Slab("Teal", -1.2f, 0.6f, 0f, 0.02f, 0.14f, 2.7f);
+            Slab("Cork", 0f, 1.17f, 0f, 2.55f, 0.15f, 3.1f);
+            for (int k = 0; k < 12; k++)
+            {
+                float a = k * Mathf.PI / 6f, b = (k + 1) * Mathf.PI / 6f;
+                Beam(k / 2 % 2 == 0 ? "Red" : "White", P(Mathf.Cos(a) * 0.32f, 0.62f + Mathf.Sin(a) * 0.32f, -1.55f),
+                    P(Mathf.Cos(b) * 0.32f, 0.62f + Mathf.Sin(b) * 0.32f, -1.55f), 0.115f);
+            }
+
+            // Raf: tahta duvar, iki direk, üstte tabela (yazısını sahne kurucusu koyar).
+            Slab("WoodDark", 0f, 1.68f, 1.68f, 3.1f, 3.36f, 0.14f);
+            for (int i = 0; i < 9; i++) Slab(i % 2 == 0 ? "BenchWood" : "Teak", -1.35f + i * 0.3375f, 2.15f, 1.59f, 0.32f, 2.2f, 0.04f);
+            foreach (float side in new[] { -1.55f, 1.55f }) Beam("WoodDark", P(side, 0f, 1.68f), P(side, 3.45f, 1.68f), 0.18f);
+            Slab("WoodDark", 0f, 3.72f, 1.62f, 3.35f, 0.74f, 0.2f);
+            Slab("Cream", 0f, 3.72f, 1.5f, 3.1f, 0.56f, 0.04f);
+
+            // Dalış kıyafeti askıda.
+            Slab("Silhouette", -0.95f, 2.3f, 1.52f, 0.5f, 0.72f, 0.1f);
+            Slab("Yellow", -0.95f, 2.4f, 1.46f, 0.08f, 0.5f, 0.02f);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                BoxR("Silhouette", P(-0.95f + s * 0.34f, 2.4f, 1.52f), new Vector3(0.17f, 0.6f, 0.09f), Quaternion.Euler(0f, 0f, s * 14f));
+                Slab("Silhouette", -0.95f + s * 0.14f, 1.7f, 1.52f, 0.2f, 0.56f, 0.09f);
+            }
+
+            Beam("Metal", P(-1.2f, 2.84f, 1.52f), P(-0.7f, 2.84f, 1.52f), 0.05f);
+
+            // Bir çift palet.
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Quaternion lean = Quaternion.Euler(0f, 0f, -s * 12f);
+                Vector3 foot = P(s * 0.11f + 0.01f, 2.45f, 1.52f);
+                void Part(string paint, float x, float y, float width, float height) =>
+                    BoxR(paint, foot + lean * new Vector3(x, y, 0f), new Vector3(width, height, 0.07f), lean);
+                Part("Silhouette", 0f, 0.28f, 0.2f, 0.26f);
+                Part("Orange", 0f, 0.02f, 0.24f, 0.3f);
+                Part("Orange", 0f, -0.27f, 0.34f, 0.3f);
+                Part("Silhouette", -0.09f, -0.2f, 0.035f, 0.44f);
+                Part("Silhouette", 0.09f, -0.2f, 0.035f, 0.44f);
+            }
+
+            // İki zıpkın.
+            for (int k = 0; k < 2; k++)
+            {
+                float y = 2.75f - k * 0.34f;
+                Beam("Metal", P(0.42f, y, 1.52f), P(1.3f, y, 1.52f), 0.05f);
+                Slab("Red", 0.52f, y - 0.03f, 1.52f, 0.28f, 0.11f, 0.09f);
+                Slab("WoodDark", 0.5f, y - 0.15f, 1.52f, 0.08f, 0.18f, 0.08f);
+                Beam("Metal", P(1.3f, y, 1.52f), P(1.16f, y + 0.11f, 1.52f), 0.04f);
+                Beam("Metal", P(1.3f, y, 1.52f), P(1.16f, y - 0.11f, 1.52f), 0.04f);
+            }
+
+            // Maske rafı.
+            Slab("Cork", 0.85f, 1.78f, 1.45f, 1.05f, 0.07f, 0.3f);
+            foreach (float x in new[] { 0.6f, 1.08f })
+            {
+                Slab("Red", x, 1.95f, 1.45f, 0.42f, 0.27f, 0.09f);
+                foreach (float s in new[] { -0.095f, 0.095f }) Slab("Rim", x + s, 1.95f, 1.4f, 0.16f, 0.16f, 0.02f);
+                Beam("Yellow", P(x + 0.23f, 1.87f, 1.45f), P(x + 0.28f, 2.31f, 1.45f), 0.05f);
+            }
+
+            // Tezgâhın üstünde iki tüp, kâğıt ve pirinç bir ağırlık.
+            foreach (var (x, paint) in new[] { (-0.75f, "Yellow"), (-0.28f, "Blue") })
+            {
+                Cone(paint, P(x, 1.25f, 0.9f), 0.19f, 0.19f, 0.78f, 10);
+                Cone(paint, P(x, 2.03f, 0.9f), 0.19f, 0.08f, 0.11f, 10);
+                Cone("Metal", P(x, 2.11f, 0.9f), 0.06f, 0.06f, 0.14f, 8);
+                Slab("Silhouette", x, 2.27f, 0.9f, 0.18f, 0.07f, 0.07f);
+                Cone("Silhouette", P(x, 1.59f, 0.9f), 0.2f, 0.2f, 0.07f, 10);
+            }
+
+            Slab("Cream", 0.3f, 1.27f, -0.6f, 0.7f, 0.04f, 0.5f);
+            Slab("Brass", -0.5f, 1.3f, -0.75f, 0.3f, 0.1f, 0.3f);
+        }
 
         // Ahşap ilan panosu: iki direk, çizgili küçük çatı, mantar yüzey, raptiyeli üç kâğıt ve ödül etiketi, altta raf, yanlarda fenerler.
         private void OrderStand(Vector3 at)
@@ -945,7 +1029,7 @@ namespace Tidebound.EditorTools
 
         private void GrandStairs()
         {
-            room = 4;
+            room = 5;
             RoomShell();
             float zFoot = Px(671f, 346f).z, zHead = Px(671f, 301f, LandingH).z;
             Flight(new Vector3(0f, FL, zFoot), new Vector3(0f, FL + LandingH, zHead), 4.8f, 7, true);
@@ -990,7 +1074,7 @@ namespace Tidebound.EditorTools
 
         private void GrandTerrace()
         {
-            room = 4;
+            room = 5;
             RoomShell();
             Box("CreamLight", new Vector3(0f, FL + WallTopH * 0.5f, 34.55f), new Vector3(41.2f, WallTopH, 0.5f));
             Box("WoodDark", new Vector3(0f, FL + WallTopH + 0.16f, 34.55f), new Vector3(41.6f, 0.36f, 0.7f));
@@ -1074,7 +1158,7 @@ namespace Tidebound.EditorTools
             const float low = FL + LandingH, floor = low + 0.3f, top = FL + 12.25f, deck = FL + UpperH;
 
             // Orta tank.
-            room = 4;
+            room = 5;
             RoomShell();
             Wall(-half, z0, half, z0, 0.3f);
             Wall(-20.6f, 34.6f, 20.6f, 34.6f, 0.3f);
@@ -1269,7 +1353,7 @@ namespace Tidebound.EditorTools
             foreach (float sx in new[] { -1f, 1f })
             {
                 bool night = sx > 0f;
-                room = night ? 3 : 1;
+                room = night ? 4 : 1;
                 RoomShell();
                 Wall(sx * WallX, WingFrontZ, sx * WallX, TerraceZ, 0.45f);
                 // Girişteki krem dikmeler.
@@ -1336,7 +1420,7 @@ namespace Tidebound.EditorTools
             for (int i = 0; i < 4; i++) Swim(SpeciesId.Ray, -21.3f + i * 1.2f, 0.95f, -1.4f + (i % 2) * 0.9f - 0.3f, 40f + i * 110f, 0.34f);
 
             // Sağ kanat: derinler.
-            room = 3;
+            room = 4;
             Use("s4", 500);
             Abyss(15.8f, 29.0f, 11.3f, 14.8f, 181);
             Swim(SpeciesId.Chimaera, 18.2f, 2.5f, 12.4f, 90f, 1.3f);
@@ -1617,7 +1701,13 @@ namespace Tidebound.EditorTools
 
             Starfish("Orange", Px(197f, 640f, 0.82f), 1.3f, 40f);
 
-            // Sağ: taş kenarlı havuz, kaplumbağalar.
+            // Kıyıdaki otlar, saksılar ve ahşap köprü havuzuyla birlikte gelir (sürülerden sonra çizim tank grubunda kalır).
+            RoomProps();
+            foreach (var (u, v) in new[] { (278f, 494f), (355f, 512f), (274f, 690f) }) Shrub(u, v);
+            Bridge(-11.6f, -18f, -9.7f, 3.8f);
+
+            // Sağ: taş kenarlı havuz, kaplumbağalar. Ayrı bölümdür: sol havuzdan sonra kurulur.
+            room = 3;
             Vector3[] rightEdge = Pond(1190f, 578f, new[]
             {
                 (1124f, 512f), (1174f, 507f), (1204f, 520f), (1234f, 533f), (1277f, 547f), (1314f, 594f), (1318f, 624f), (1294f, 652f), (1252f, 668f),
@@ -1653,18 +1743,19 @@ namespace Tidebound.EditorTools
                 Reef(Px(u + 14f, v + 2f, 0.1f), 0.45f, (int)v, 0.5f);
             }
 
-            foreach (var (u, v) in new[] { (278f, 494f), (355f, 512f), (274f, 690f), (1076f, 668f) })
-            {
-                Vector3 p = Px(u, v);
-                Tuft(p.x, p.y, p.z, (int)u);
-                Plant(p.x, F - 0.35f, p.z, 0.8f);
-            }
+            Shrub(1076f, 668f);
 
             Vector3 info = Px(1006f, 516f);
             Board(info.x, F, info.z, 2.6f);
 
-            // Havuz avlusuna inen ahşap köprüler.
-            foreach (float sx in new[] { -1f, 1f }) Bridge(sx * 11.6f, sx * 18f, -9.7f, 3.8f);
+            Bridge(11.6f, 18f, -9.7f, 3.8f);
+        }
+
+        private void Shrub(float u, float v)
+        {
+            Vector3 p = Px(u, v);
+            Tuft(p.x, p.y, p.z, (int)u);
+            Plant(p.x, F - 0.35f, p.z, 0.8f);
         }
 
         private void GrandPeople()
@@ -1688,22 +1779,23 @@ namespace Tidebound.EditorTools
         /// </summary>
         private void GrandRopes()
         {
-            // Havuz avlularının köprü ağızları.
-            foreach (float sx in new[] { -1f, 1f }) Rope(2, sx * PlazaX, -11.8f, sx * PlazaX, -7.6f);
+            // Havuz avlularının köprü ağızları: her biri kendi havuzuyla açılır.
+            Rope(2, -PlazaX, -11.8f, -PlazaX, -7.6f);
+            Rope(3, PlazaX, -11.8f, PlazaX, -7.6f);
             // Sağ kanadın ön, iç ve dış kenarı (arka kenarını arka bölümün ipi kapatır).
-            Rope(3, PlazaX, WingFrontZ, WallX, WingFrontZ);
-            Rope(3, PlazaX, WingFrontZ, PlazaX, TerraceZ);
-            Rope(3, WallX, WingFrontZ, WallX, TerraceZ);
+            Rope(4, PlazaX, WingFrontZ, WallX, WingFrontZ);
+            Rope(4, PlazaX, WingFrontZ, PlazaX, TerraceZ);
+            Rope(4, WallX, WingFrontZ, WallX, TerraceZ);
             // Arka bölüm: meydanın arka kenarı ve iki kanadın arkası.
-            Rope(4, -PlazaX, 18.8f, PlazaX, 18.8f);
+            Rope(5, -PlazaX, 18.8f, PlazaX, 18.8f);
             foreach (float sx in new[] { -1f, 1f })
             {
-                Rope(4, sx * PlazaX, TerraceZ, sx * WallX, TerraceZ);
-                Rope(4, sx * PlazaX, TerraceZ, sx * PlazaX, 18.8f);
-                Rope(4, sx * WallX, TerraceZ, sx * WallX, BackZ);
+                Rope(5, sx * PlazaX, TerraceZ, sx * WallX, TerraceZ);
+                Rope(5, sx * PlazaX, TerraceZ, sx * PlazaX, 18.8f);
+                Rope(5, sx * WallX, TerraceZ, sx * WallX, BackZ);
             }
 
-            Rope(4, -WallX, BackZ, WallX, BackZ);
+            Rope(5, -WallX, BackZ, WallX, BackZ);
         }
 
         private void Rope(int part, float x0, float z0, float x1, float z1)

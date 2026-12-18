@@ -103,7 +103,7 @@ namespace Tidebound.EditorTools
             Button previous = FoldCorner(book, "Onceki", new Vector2(-724f, -352f), "<");
             Button next = FoldCorner(book, "Sonraki", new Vector2(724f, -352f), ">");
 
-            ui.Text("Ipucu", book, Middle, new Vector2(0f, -496f), new Vector2(900f, 50f), "A / D  page      Esc  close", 32f,
+            ui.Text("Ipucu", book, Middle, new Vector2(0f, -496f), new Vector2(900f, 50f), "A / D  page", 32f,
                 Color.white, TextAlignmentOptions.Center, true);
 
             Set(journal, "harbor", harbor);
@@ -151,12 +151,16 @@ namespace Tidebound.EditorTools
             Button button = ButtonOn(back);
             Image face = ui.Image("Simge", back.transform, Middle, new Vector2(-4f, 0f), new Vector2(50f, 50f), icon, Color.white);
             face.preserveAspect = true;
+            GameObject mystery = ui.Text("Soru", back.transform, Middle, new Vector2(-4f, 0f), new Vector2(50f, 56f), "?", 44f,
+                Color.white).gameObject;
+            mystery.SetActive(false);
             GameObject badge = Badge(back.transform, new Vector2(26f, 30f), hex);
             badge.transform.localScale = Vector3.one * 0.8f;
 
             var tab = back.gameObject.AddComponent<JournalTab>();
             Set(tab, "background", back);
             Set(tab, "icon", face);
+            Set(tab, "mystery", mystery);
             Set(tab, "badge", badge);
             Set(tab, "rect", back.rectTransform);
             Set(tab, "button", button);

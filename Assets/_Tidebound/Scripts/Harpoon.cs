@@ -12,7 +12,8 @@ namespace Tidebound
     {
         private const float Speed = 34f;
         private const float Range = 28f;
-        private const float Reload = 1.4f;
+        /// <summary>Yükseltmesiz dolum süresi (sn).</summary>
+        public const float BaseReload = 1.4f;
         // İmleç bir balığa bu kadar (metre) yakınsa zıpkın ona yönelir.
         private const float Assist = 2.2f;
         // Nişan yardımı balığın gidişini bu oranda önceden hesaplar; gerisi oyuncunun işi.
@@ -38,6 +39,8 @@ namespace Tidebound
 
         /// <summary>0 dolmakta, 1 hazır.</summary>
         public float Ready => Mathf.Clamp01(1f - cooldown / Reload);
+        /// <summary>Atıştan sonraki dolum süresi (sn); dalış bölgesi yükseltmeye göre verir.</summary>
+        public float Reload { get; set; } = BaseReload;
         public bool Flying => flying;
         /// <summary>Şu an nişan alınan nokta (dünya); tabanca buna doğru çevrilir.</summary>
         public Vector3 AimPoint { get; private set; }

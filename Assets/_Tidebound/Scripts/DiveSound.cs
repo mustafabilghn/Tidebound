@@ -59,7 +59,7 @@ namespace Tidebound
             level = Mathf.MoveTowards(level, goal, Time.deltaTime * (Active ? 0.8f : 0.5f));
             // Yüzeyin sesleri dalışta kısılır, çıkışta geri gelir.
             sounds.Surface = 1f - level;
-            hum.volume = sounds.Volume * 0.4f * level;
+            hum.volume = sounds.Atmosphere * 0.4f * level;
             if (!Active) return;
 
             float deltaTime = Time.deltaTime;
@@ -83,7 +83,7 @@ namespace Tidebound
         {
             effects.pitch = pitch;
             effects.panStereo = Random.Range(-0.4f, 0.4f);
-            effects.PlayOneShot(clip, sounds.Volume * volume * level);
+            effects.PlayOneShot(clip, sounds.Effects * volume * level);
         }
 
         /// <summary>Dalıcı hareket ederken kulaç sesi; sıklığı hıza bağlıdır.</summary>
@@ -110,7 +110,7 @@ namespace Tidebound
         {
             effects.pitch = 1f;
             effects.panStereo = 0f;
-            effects.PlayOneShot(chime, sounds.Volume * 0.7f);
+            effects.PlayOneShot(chime, sounds.Effects * 0.7f);
         }
 
         /// <summary>Bir an için baloncuk salvosu (suya girerken).</summary>
@@ -118,7 +118,7 @@ namespace Tidebound
         {
             effects.pitch = 0.9f;
             effects.panStereo = 0f;
-            effects.PlayOneShot(breath, sounds.Volume * 0.5f);
+            effects.PlayOneShot(breath, sounds.Effects * 0.5f);
         }
     }
 }

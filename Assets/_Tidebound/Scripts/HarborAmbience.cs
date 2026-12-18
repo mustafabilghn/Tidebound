@@ -52,7 +52,7 @@ namespace Tidebound
             distantHorn = SoundSynth.ShipHorn();
             bell = SoundSynth.Bell();
 
-            waves = Loop(SoundSynth.Waves(11f), SoundMix.Waves * sounds.Volume);
+            waves = Loop(SoundSynth.Waves(11f), SoundMix.Waves * sounds.Atmosphere);
             crickets = Loop(SoundSynth.Crickets(), 0f);
             AudioClip engine = SoundSynth.Engine();
             engines = new AudioSource[boats.Length];
@@ -75,25 +75,25 @@ namespace Tidebound
         private void Update()
         {
             float deltaTime = Time.deltaTime;
-            float level = sounds.Volume * sounds.Ambient * sounds.Surface;
+            float level = sounds.Atmosphere * sounds.Ambient * sounds.Surface;
             waves.volume = SoundMix.Waves * level;
             float night = cycle.Night;
             crickets.volume = SoundMix.Crickets * night * level * sounds.Home;
 
             if (Due(ref gullIn, deltaTime, SoundMix.GullEvery) && gulls.Length > 0 && night < 0.5f)
                 sounds.PlayAt(Pick(gullClips), Pick(gulls).position, SoundMix.Gull, Random.Range(0.88f, 1.14f),
-                    SoundMix.GullFloor);
+                    SoundMix.GullFloor, ambient: true);
 
             if (Due(ref chirpIn, deltaTime, SoundMix.ChirpEvery) && trees.Length > 0 && night < 0.4f)
                 sounds.PlayAt(Pick(chirpClips), Pick(trees).position, SoundMix.Chirp, Random.Range(0.9f, 1.15f),
-                    SoundMix.ChirpFloor);
+                    SoundMix.ChirpFloor, ambient: true);
 
             if (Due(ref hornIn, deltaTime, SoundMix.HornEvery))
                 sounds.PlayAt(distantHorn, new Vector3(Random.Range(-25f, 30f), 0f, 35f), SoundMix.DistantHorn,
-                    Random.Range(0.75f, 0.95f), 1f);
+                    Random.Range(0.75f, 0.95f), 1f, ambient: true);
 
             if (Due(ref bellIn, deltaTime, SoundMix.BellEvery) && buoys.Length > 0)
-                sounds.PlayAt(bell, Pick(buoys).position, SoundMix.Bell, Random.Range(0.92f, 1.06f), SoundMix.BellFloor);
+                sounds.PlayAt(bell, Pick(buoys).position, SoundMix.Bell, Random.Range(0.92f, 1.06f), SoundMix.BellFloor, ambient: true);
 
             for (int i = 0; i < boats.Length; i++)
             {

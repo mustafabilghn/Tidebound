@@ -26,25 +26,29 @@ namespace Tidebound
         /// <summary>Deniz fenerinin dibindeki nokta: ışığın kademeleri sırayla buradan alınır.</summary>
         public const int LighthousePad = Spots + 2;
         public const int Pads = Spots + 3;
-        /// <summary>Fener bu tank (Night Waters) açılınca satışa çıkar.</summary>
-        public const int LighthouseAfter = 3;
         public const int LighthouseLevels = 3;
+        // Satış sırasında fener kademeleri bu numaradan başlar (LightStep, +1, +2); hepsi aynı noktadan alınır.
+        private const int LightStep = 100;
         /// <summary>Yapının bölümleri: 0 meydan, 1 sol kanat, 2 ön havuzlar, 3 sağ kanat, 4 arka bölüm.</summary>
-        public const int Rooms = 5;
+        public const int Rooms = 6;
         /// <summary>Meydan ile sol kanat birlikte kurulur; inşaat ipi sonradan açılan bölümlerdedir.</summary>
         public const int FirstRopedRoom = 2;
 
-        // Satış sırası, bölüm bölüm: bir bölümdeki her şey bitmeden sonraki kurulmaz.
+        // Satış sırası, bölüm bölüm: bir bölümdeki her şey bitmeden sonraki kurulmaz. Aynı anda yalnız tek şey satılır;
+        // deniz fenerinin kademeleri de bu sıradadır.
         private static readonly int[][] RoomSteps =
         {
             new int[0],
             new[] { 0, 6, 7, 1, 8 },
-            new[] { 2, 9 },
-            new[] { 3, 10, SubPad, 11, 12, 4 },
+            new[] { 2 },
+            new[] { 9 },
+            new[] { 3, 10, LightStep, SubPad, LightStep + 1, 11, 12, LightStep + 2, 4 },
             new[] { OceanSpot }
         };
 
-        private static readonly string[] RoomNames = { "Aquarium", "Left Wing", "Front Pools", "Right Wing", "Grand Oceanarium" };
+        private static readonly string[] RoomNames = { "Aquarium", "Left Wing", "Rock Pool", "Coastal Pool", "Right Wing", "Grand Oceanarium" };
+        // Kayıtta kurulu bölüm sayısı. Eski "Rooms:" kayıtlarında iki havuz tek bölümdü (bkz. SavedRooms).
+        private const string RoomsMark = "Rooms2:";
 
         private const int Tanks = 5;
         // Coral Reef artık satın alınıyor; bu işareti taşımayan eski kayıtlarda salonla birlikte gelmişti.
@@ -173,6 +177,7 @@ namespace Tidebound
         private bool spotsChecked;
         private int subStage;
         private int lightLevel;
+        private bool finaleSeen;
         private readonly bool[] open = new bool[Spots];
         private readonly bool[] shown = new bool[FishSpecies.Count];
         private readonly List<Riser> risers = new List<Riser>();
@@ -198,8 +203,25 @@ namespace Tidebound
         public bool DiveOwned => built;
         /// <summary>Denizaltının bütün parçaları alındı ve yerine oturdu.</summary>
         public bool SubReady => subStage >= SubmarineYard.Stages && yard.Settled;
+        /// <summary>Alınacak hiçbir şey kalmadı: bütün bölümler kurulu, tanklar dolu ve fener en üst kademede.</summary>
+        public bool Complete => built && !building && current < 0 && rooms >= Rooms && lightLevel >= LighthouseLevels;
+        /// <summary>Final kutlaması oynandı (kayıtta durur; bir kez oynar).</summary>
+        public bool FinaleSeen => finaleSeen;
+
+        public void MarkFinaleSeen()
+        {
+            finaleSeen = true;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Nokta akvaryum adasında mı (salon, fener ve iskele; ana liman dışarıda kalır).</summary>
+        public bool Near(Vector3 point) => Mathf.Abs(point.x - hallCenter.x) < hallHalf.x + 12f
+            && Mathf.Abs(point.z - hallCenter.z) < hallHalf.y + 8f;
+
         /// <summary>Fenerin alınmış kademesi (0: sönük).</summary>
         public int LighthouseLevel => lightLevel;
+        /// <summary>Gömülü hazine çıkarıldı: salon artık alınabilir.</summary>
+        public bool TreasureFound => dig.Found;
         /// <summary>Fenerin ziyaretçi ve gelir çarpanı.</summary>
         public float LighthouseBoost => lightLevel > 0 ? 1f + Config.lighthouseBonus[lightLevel - 1] : 1f;
         /// <summary>Dakikada gelen bilet altını.</summary>
@@ -301,7 +323,7 @@ namespace Tidebound
             if (!built || building) return Offer.None;
             if (pad == LighthousePad)
             {
-                if (!open[LighthouseAfter] || lightLevel >= LighthouseLevels) return Offer.None;
+                if (current < LightStep) return Offer.None;
                 int percent = Mathf.RoundToInt(Config.lighthouseBonus[lightLevel] * 100f);
                 return new Offer(LightItem + lightLevel, LightNames[lightLevel], $"Visitors and income +{percent}%",
                     Config.lighthousePrices[lightLevel]);
@@ -343,8 +365,12 @@ namespace Tidebound
             return first;
         }
 
+        // Satış sırasındaki adımın satın alma noktası.
+        private static int PadOf(int step) => step >= LightStep ? LighthousePad : step;
+
         private bool Done(int step)
         {
+            if (step >= LightStep) return lightLevel > step - LightStep;
             if (step == SubPad) return subStage >= SubmarineYard.Stages;
             if (!open[step]) return false;
             for (int slot = 0; slot < FishSpecies.Count; slot++)
@@ -419,10 +445,15 @@ namespace Tidebound
             Changed?.Invoke();
         }
 
-        public bool TryBuy(int item)
+        public bool TryBuy(int item) => Acquire(item, false);
+
+        /// <summary>Sıradaki satışı bedelsiz verir (ödüllü reklam). Balığı yakalanmamış tank ve akvaryum binası verilmez.</summary>
+        public bool TryGrant(int item) => item != HallItem && Acquire(item, true);
+
+        private bool Acquire(int item, bool free)
         {
             Offer offer = OfferAt(PadOfItem(item));
-            if (!offer.Valid || offer.item != item || offer.Locked || !harbor.TrySpend(offer.price)) return false;
+            if (!offer.Valid || offer.item != item || offer.Locked || !free && !harbor.TrySpend(offer.price)) return false;
 
             if (item == HallItem)
             {
@@ -548,13 +579,14 @@ namespace Tidebound
             if (!hall) return;
             data.aquarium.Add("Hall");
             data.aquarium.Add(ReefSoldMark);
-            data.aquarium.Add("Rooms:" + rooms);
+            data.aquarium.Add(RoomsMark + rooms);
             for (int spot = 0; spot < Spots; spot++)
                 if (open[spot] && spot != OceanSpot) data.aquarium.Add("Tank" + spot);
             for (int slot = 0; slot < FishSpecies.Count; slot++)
                 if (shown[slot]) data.aquarium.Add("Fish:" + (SpeciesId)slot);
             for (int stage = 1; stage <= subStage; stage++) data.aquarium.Add("Sub" + stage);
             for (int level = 1; level <= lightLevel; level++) data.aquarium.Add("Light" + level);
+            if (finaleSeen) data.aquarium.Add("Finale");
         }
 
 #if UNITY_EDITOR
@@ -565,7 +597,7 @@ namespace Tidebound
             var data = new SaveData();
             data.aquarium.Add("Hall");
             data.aquarium.Add(ReefSoldMark);
-            data.aquarium.Add("Rooms:2");
+            data.aquarium.Add(RoomsMark + 2);
             Restore(data);
         }
 
@@ -575,10 +607,66 @@ namespace Tidebound
             if (hall) return;
             var data = new SaveData();
             data.aquarium.Add("Hall");
-            data.aquarium.Add("Rooms:4");
+            data.aquarium.Add(RoomsMark + 5);
             for (int stage = 1; stage <= SubmarineYard.Stages; stage++) data.aquarium.Add("Sub" + stage);
+            // Satış sırasında denizaltıdan önce fenerin ilk kademesi gelir.
+            data.aquarium.Add("Light1");
             TestFill(data, 0, 1, 6, 7, 8, 2, 9, 3, 10);
             Restore(data);
+        }
+
+        /// <summary>Satış sırasındaki adım sayısı (dev tank dahil; deneme menüsü son satışı bununla bulur).</summary>
+        public static int SaleSteps
+        {
+            get
+            {
+                int count = 0;
+                foreach (int[] room in RoomSteps) count += room.Length;
+                return count;
+            }
+        }
+
+        /// <summary>
+        /// Yalnızca editörde, deneme için: satış sırasında <paramref name="index"/>. adıma kadar her şey alınmış ve dolu
+        /// gelir, o adımın balıkları yakalanmıştır. Adım kendi bölümünün ilkiyse bölüm henüz kurulmamıştır: açılışta
+        /// yapımı izlenir. Adımın satın alma noktasını ve fiyatını döndürür.
+        /// </summary>
+        public (Vector3 pad, int price) TestStartFrom(int index)
+        {
+            var order = new System.Collections.Generic.List<int>();
+            var roomOf = new System.Collections.Generic.List<int>();
+            for (int room = 1; room < RoomSteps.Length; room++)
+                foreach (int step in RoomSteps[room])
+                {
+                    order.Add(step);
+                    roomOf.Add(room);
+                }
+
+            int target = order[index], last = roomOf[index];
+            int built = target == OceanSpot || last >= FirstRopedRoom && RoomSteps[last][0] == target ? last : Mathf.Max(2, last + 1);
+            journal.TestDiscover(slot => order.IndexOf(SpotOf(slot)) >= 0 && order.IndexOf(SpotOf(slot)) <= index);
+
+            var data = new SaveData();
+            data.aquarium.Add("Hall");
+            data.aquarium.Add(ReefSoldMark);
+            data.aquarium.Add(RoomsMark + built);
+            for (int i = 0; i < index; i++)
+            {
+                if (order[i] >= LightStep)
+                    data.aquarium.Add("Light" + (order[i] - LightStep + 1));
+                else if (order[i] == SubPad)
+                    for (int stage = 1; stage <= SubmarineYard.Stages; stage++) data.aquarium.Add("Sub" + stage);
+                else
+                {
+                    data.aquarium.Add("Tank" + order[i]);
+                    TestFill(data, order[i]);
+                }
+            }
+
+            Restore(data);
+            int price = target >= LightStep ? Config.lighthousePrices[target - LightStep]
+                : target == SubPad ? Config.submarinePrice : TankPrice(target);
+            return (padTargets[PadOf(target)].position + Vector3.down * 4.2f, price);
         }
 
         private static void TestFill(SaveData data, params int[] spots)
@@ -631,6 +719,7 @@ namespace Tidebound
 
             while (lightLevel < LighthouseLevels && data.aquarium.Contains("Light" + (lightLevel + 1))) lightLevel++;
             beacon.Show(lightLevel, false);
+            finaleSeen = data.aquarium.Contains("Finale");
 
             FinishBuild();
             OpenCurrent();
@@ -643,8 +732,13 @@ namespace Tidebound
         private int SavedRooms(SaveData data)
         {
             foreach (string entry in data.aquarium)
-                if (entry.StartsWith("Rooms:") && int.TryParse(entry.Substring(6), out int count))
+            {
+                if (entry.StartsWith(RoomsMark) && int.TryParse(entry.Substring(RoomsMark.Length), out int count))
                     return Mathf.Clamp(count, 2, Rooms);
+                // Eski numaralamada 2'den sonraki her bölüm bir ileri kayar (havuzlar ikiye ayrıldı).
+                if (entry.StartsWith("Rooms:") && int.TryParse(entry.Substring(6), out int old))
+                    return Mathf.Clamp(old >= 3 ? old + 1 : old, 2, Rooms);
+            }
 
             int last = 1;
             for (int room = 2; room < Rooms; room++)
@@ -850,29 +944,12 @@ namespace Tidebound
             }
 
             int pile = harbor.MoneyOf(FishKind.Tickets);
-            Offer offer = current >= 0 ? OfferAt(current) : Offer.None;
+            Offer offer = current >= 0 ? OfferAt(PadOf(current)) : Offer.None;
             if (orders.Ready && !(offer.Valid && !offer.Locked && gold >= offer.price))
             {
                 key = "aq-order-ready";
                 goal = "Next: Claim your reward at the Dive Missions board";
                 target = orders.Target;
-                return;
-            }
-
-            // Fener isteğe bağlıdır ve sırayı tutmaz: parası yetiyorsa (ve sıradakine yetmiyorsa) ya da başka iş kalmadıysa
-            // hedef o olur.
-            Offer light = OfferAt(LighthousePad);
-            bool main = offer.Valid && !offer.Locked && gold >= offer.price;
-            bool nothingElse = current < 0 && rooms >= Rooms;
-            if (light.Valid && !main && (gold >= light.price || nothingElse))
-            {
-                key = "aq-" + light.item;
-                goal = $"Next: {light.title}  ({GoldText.Short(Mathf.Min(gold, light.price))}/{GoldText.Short(light.price)} Gold)";
-                bool can = gold >= light.price;
-                target = can ? padTargets[LighthousePad] : pile > 0 ? ticketTarget : null;
-                hint = can ? "Stand on the glowing pad by the lighthouse: more visitors will come"
-                    : pile > 0 ? "Visitors left tickets! Walk over the gold by the gate to collect"
-                    : "Visitors are on their way. Their tickets pile up by the gate";
                 return;
             }
 
@@ -882,8 +959,9 @@ namespace Tidebound
                 goal = $"Next: {offer.title}  ({GoldText.Short(Mathf.Min(gold, offer.price))}/{GoldText.Short(offer.price)} Gold)";
                 if (gold >= offer.price)
                 {
-                    target = padTargets[current];
-                    hint = "You have enough gold! Stand on the glowing pad to buy it";
+                    target = padTargets[PadOf(current)];
+                    hint = current >= LightStep ? "You have enough gold! Stand on the glowing pad by the lighthouse"
+                        : "You have enough gold! Stand on the glowing pad to buy it";
                 }
                 else
                 {

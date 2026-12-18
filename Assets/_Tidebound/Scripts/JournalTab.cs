@@ -11,6 +11,8 @@ namespace Tidebound
 
         [SerializeField] private Image background;
         [SerializeField] private Image icon;
+        [Tooltip("Kilitli sayfada balık resmi yerine görünen soru işareti.")]
+        [SerializeField] private GameObject mystery;
         [SerializeField] private GameObject badge;
         [SerializeField] private RectTransform rect;
         [SerializeField] private Button button;
@@ -23,7 +25,8 @@ namespace Tidebound
         {
             if (float.IsNaN(baseX)) baseX = rect.anchoredPosition.x;
             background.color = selected ? Selected : Idle;
-            icon.color = locked ? new Color(0.2f, 0.2f, 0.25f, 0.7f) : Color.white;
+            icon.enabled = !locked;
+            mystery.SetActive(locked);
             badge.SetActive(hasReward);
             Vector2 position = rect.anchoredPosition;
             position.x = baseX + (selected ? 14f : 0f);

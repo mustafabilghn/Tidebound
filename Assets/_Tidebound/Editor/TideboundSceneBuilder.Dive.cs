@@ -16,7 +16,7 @@ namespace Tidebound.EditorTools
         private const float DivePierX = 28.5f;
         private static readonly Vector3 DivePierRing = new Vector3(DivePierX, DeckY, 29.6f + HorizonShift);
         // Satın alınınca iskelenin yanında beliren donanımın yeri.
-        private static readonly Vector3 DiveGearAt = new Vector3(DivePierX + 2.5f, 1.1f, 35.3f + HorizonShift);
+        private static readonly Vector3 DiveGearAt = new Vector3(DivePierX + 5f, 1.1f, 35.3f + HorizonShift);
         private static readonly Vector3 DiveZoneAt = new Vector3(0f, -300f, 0f);
         private static readonly Vector3 DiveStart = new Vector3(0f, -5.4f, -31f);
         private static readonly Vector3 DiveExit = new Vector3(0f, -1.9f, -27f);

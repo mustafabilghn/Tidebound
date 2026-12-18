@@ -303,6 +303,54 @@ namespace Tidebound
             return Make("Knock", data, 0.6f);
         }
 
+        /// <summary>Havai fişeğin patlaması: tok bir gümleme ve sönen hışırtı.</summary>
+        public static AudioClip Boom()
+        {
+            var data = new float[(int)(1.3f * Rate)];
+            var random = new System.Random(71);
+            float low = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = i / (float)Rate;
+                low += ((float)random.NextDouble() * 2f - 1f - low) * 0.06f;
+                data[i] = low * Mathf.Exp(-t / 0.28f) * 2.4f + Mathf.Sin(Tau * (70f - 30f * t) * t) * Mathf.Exp(-t / 0.2f) * 0.8f;
+                data[i] *= Mathf.Clamp01(t / 0.004f) * Mathf.Clamp01((data.Length - i) / (Rate * 0.05f));
+            }
+
+            return Make("Boom", data, 0.7f);
+        }
+
+        /// <summary>Patlamadan sonraki çıtırtı.</summary>
+        public static AudioClip Crackle()
+        {
+            var data = new float[(int)(1.1f * Rate)];
+            var random = new System.Random(19);
+            for (int pop = 0; pop < 70; pop++)
+            {
+                int start = (int)((0.15f + (float)random.NextDouble() * 0.85f) * Rate);
+                float level = 0.3f + (float)random.NextDouble() * 0.7f;
+                for (int i = 0; i < Rate / 300 && start + i < data.Length; i++)
+                    data[start + i] += ((float)random.NextDouble() * 2f - 1f) * level * (1f - i / (Rate / 300f));
+            }
+
+            return Make("Crackle", data, 0.5f);
+        }
+
+        /// <summary>Roket yükselirkenki ıslık.</summary>
+        public static AudioClip Whistle()
+        {
+            var data = new float[(int)(0.8f * Rate)];
+            float phase = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = i / (float)data.Length;
+                phase += Tau * Mathf.Lerp(700f, 1500f, t) / Rate;
+                data[i] = Mathf.Sin(phase) * Mathf.Sin(t * Mathf.PI);
+            }
+
+            return Make("Whistle", data, 0.4f);
+        }
+
         private static AudioClip Make(string name, float[] data, float peak)
         {
             float highest = 0.0001f;

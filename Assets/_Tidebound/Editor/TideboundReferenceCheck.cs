@@ -27,7 +27,8 @@ namespace Tidebound.EditorTools
                     if (component == null) continue;
                     components++;
 
-                    if (component is MeshFilter filter && filter.sharedMesh == null)
+                    // Havai fişeğin mesh'i oyunda üretilir.
+                    if (component is MeshFilter filter && filter.sharedMesh == null && filter.GetComponent<Fireworks>() == null)
                         problems.Add($"{node.name}: mesh yok");
                     if (component is MeshRenderer mesh && mesh.sharedMaterials.Any(m => m == null))
                         problems.Add($"{node.name}: malzeme yok");
