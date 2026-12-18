@@ -142,29 +142,19 @@ namespace Tidebound.EditorTools
 
             // ---- Tuşlar
             Section("CONTROLS", 360f, 272f);
-            // Dalış ve denizaltı satırları sondadır: açılana kadar gizlenince arada boşluk kalmaz.
             string[,] keys =
             {
-                { "WASD / Arrows", "Move" },
+                { "WASD / Arrows", "Walk, swim, drive" },
                 { "E", "Use and buy" },
-                { "J", "Fish journal" },
-                { "R", "Free upgrade (ad)" },
-                { "Esc / P", "This menu" },
                 { "Hold E", "Come up from a dive" },
+                { "J", "Fish journal" },
                 { "Mouse", "Look around under water" },
                 { "Left click", "Fire the harpoon" },
                 { "Space / Shift", "Swim up and down" },
-                { "F", "Submarine headlight" }
+                { "F", "Submarine headlight" },
+                { "R", "Free upgrade (ad)" },
+                { "Esc / P", "This menu" }
             };
-            var diveRows = new System.Collections.Generic.List<GameObject>();
-            var subRows = new System.Collections.Generic.List<GameObject>();
-            // Adlar tek tek karşılaştırılır: "up/down" içindeki eğik çizgi Transform.Find için alt nesne demektir.
-            foreach (Transform child in panel)
-                if (child.name is "Bolum_DIVING CAMERA" or "Ad_Mouse speed" or "Deger_Mouse speed" or "Ad_Invert up/down")
-                    diveRows.Add(child.gameObject);
-            diveRows.Add(look.gameObject);
-            diveRows.Add(invert.gameObject);
-            TextMeshProUGUI menuKey = null;
             // Reklamlar kapalı sürümde R tuşu yoktur.
             bool ads = HarborAssets.Config().adsEnabled;
             int row = 0;
@@ -180,13 +170,7 @@ namespace Tidebound.EditorTools
                 TextMeshProUGUI what = ui.Text("Is_" + i, panel, Middle, new Vector2(476f, y), new Vector2(344f, 46f), keys[i, 1], 28f,
                     Color.white, TextAlignmentOptions.Left);
                 HarborUi.Fit(what, 18f);
-
-                if (keys[i, 0] == "Esc / P") menuKey = key;
-                List(keys[i, 0])?.AddRange(new[] { cap.gameObject, what.gameObject });
             }
-
-            System.Collections.Generic.List<GameObject> List(string key) =>
-                key == "F" ? subRows : key == "Hold E" || key == "Mouse" || key == "Left click" || key == "Space / Shift" ? diveRows : null;
 
             Button resume = TextButton(panel, new Vector2(-190f, -376f), new Vector2(320f, 78f), "Resume", 40f, MenuGo, out _);
             Button quit = TextButton(panel, new Vector2(190f, -376f), new Vector2(320f, 78f), "Quit Game", 40f, MenuQuit, out _);
@@ -214,11 +198,7 @@ namespace Tidebound.EditorTools
             Set(menu, "orders", Object.FindFirstObjectByType<FishOrders>(FindObjectsInactive.Include));
             Set(menu, "shop", Object.FindFirstObjectByType<DiveShop>(FindObjectsInactive.Include));
             Set(menu, "sun", sunLight);
-            Set(menu, "aquarium", Object.FindFirstObjectByType<Aquarium>(FindObjectsInactive.Include));
-            Set(menu, "diveRows", diveRows.ToArray());
-            Set(menu, "subRows", subRows.ToArray());
             Set(menu, "openKeyText", openKey);
-            Set(menu, "menuKeyText", menuKey);
             panel.gameObject.SetActive(false);
         }
 
