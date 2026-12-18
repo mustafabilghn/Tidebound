@@ -61,7 +61,7 @@ The `.fbx` and `.png` files are covered by the Git LFS rules in `.gitattributes`
 ## Digging sound
 
 - `Pixabay/magiaz-digging-439686.mp3`: "digging" by magiaz (file name as downloaded), played when the buried treasure is dug up.
-  Supplied by the project owner on 2026-12-11. The source page and licence were not checked from here; Pixabay normally
-  licenses such files under its Content License (free use, no attribution). Confirm on the original page and record the
-  link here. The game plays `Pixabay/dig-1.wav` to `dig-7.wav`, the seven separate shovel hits cut out of that file
+  Supplied by the project owner on 2026-12-11. Source page:
+  https://pixabay.com/sound-effects/film-special-effects-digging-439686/ (read on 2026-12-19): "Free for use under the
+  Pixabay Content License"; the page marks the sound "AI generated". The game plays `Pixabay/dig-1.wav` to `dig-7.wav`, the seven separate shovel hits cut out of that file
   (normalised, short fades).
