@@ -13,14 +13,16 @@ Bunlar kimlik, ödeme ve onay içerdiği için senin elinle yapılmalı.
 
 | Alan | Dosya |
 |---|---|
-| Oyun paketi (WebGL) | `Builds/WebGL` klasörünün tamamı (`index.html` ve `Build` klasörü) |
+| Oyun paketi (WebGL) | yalnızca `Builds/WebGL/Build` klasörü (portal `index.html` istemiyor) |
 | Kapak yatay 1920x1080 | `Publishing/kapak_yatay_1920x1080.png` |
 | Kapak dikey 800x1200 | `Publishing/kapak_dikey_800x1200.png` |
 | Kapak kare 800x800 | `Publishing/kapak_kare_800x800.png` |
 | Video yatay | `Publishing/video_yatay.mp4` |
 | Video dikey | `Publishing/video_dikey.mp4` |
 
-Kapaklar ve videolar oyunun kendi modellerinden üretildi; kapaktaki yazı elle çizildi (yazı tipi kullanılmadı). Videolar sessiz, 18 saniye, kapak karesiyle başlıyor; sınır 20 saniye ve 50 MB.
+Kapaklar ve videolar oyunun kendi modellerinden üretildi; kapaktaki yazı elle çizildi (yazı tipi kullanılmadı). Videolar sessiz, 18 saniye, kapak karesiyle başlıyor; sınır 20 saniye ve 50 MB. Başlık, sitenin "New" gibi etiketler koyduğu sol üst köşenin dışında tutuldu.
+
+İlk sürüm 2026-12-19'da gönderildi.
 
 **Stüdyo adı:** hesap açarken sorulur, sen seçersin. Aklında yoksa birkaç öneri: Tidewright Games, Little Harbor Studio, Lantern Pier Games. Kullanmadan önce CrazyGames'te ve aramada aynı adı kullanan var mı bak.
 
